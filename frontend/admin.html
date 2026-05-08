@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Panel Admin — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    body { display:flex; flex-direction:column; min-height:100vh; }
+    .admin-wrap { flex:1; padding:calc(var(--nav-h)+32px) 0 60px; }
+    .admin-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:32px; flex-wrap:wrap; gap:16px; }
+    .kpi-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:32px; }
+    .kpi-card { background:var(--card); border:1px solid var(--border); padding:24px; border-radius:4px; position:relative; overflow:hidden; }
+    .kpi-card::before { content:''; position:absolute; top:0; left:0; width:3px; height:100%; background:var(--accent); }
+    .kpi-num   { font-family:var(--font-head); font-size:48px; color:var(--accent); line-height:1; }
+    .kpi-label { font-size:13px; color:var(--muted); margin-top:4px; }
+    .kpi-sub   { font-family:var(--font-mono); font-size:10px; color:var(--muted2); margin-top:8px; letter-spacing:.5px; }
+    /* Admin tabs */
+    .admin-tabs { display:flex; gap:0; border-bottom:1px solid var(--border); margin-bottom:28px; overflow-x:auto; }
+    .admin-tab  { padding:12px 24px; font-family:var(--font-mono); font-size:12px; letter-spacing:1px; background:none; border:none; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; transition:all .2s; }
+    .admin-tab:hover   { color:var(--white); }
+    .admin-tab.active  { color:var(--accent); border-bottom-color:var(--accent); }
+    .tab-panel { display:none; }
+    .tab-panel.active  { display:block; }
+    /* Table actions */
+    .tbl-actions { display:flex; gap:8px; align-items:center; }
+    .search-bar  { display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+    .chart-wrap  { background:var(--card); border:1px solid var(--border); padding:24px; border-radius:4px; margin-bottom:24px; }
+    @media(max-width:768px){ .kpi-grid{grid-template-columns:1fr 1fr;} }
+    @media(max-width:480px){ .kpi-grid{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+  if (!requireAuth('admin') && !Auth.isAdmin()) {
+    window.location.href = 'dashboard.html';
+    throw 0;
+  }
+  renderNavbar('admin');
+</script>
+
+<div class="admin-wrap">
+  <div class="container">
+
+    <div class="admin-header">
+      <div>
+        <span class="section-label">Panel de control</span>
+        <h1 style="font-size:36px">ADMINISTRACIÓN</h1>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <button class="btn btn-secondary btn-sm" onclick="exportar('clientes')">⬇ Exportar Clientes</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportar('pagos')">⬇ Exportar Pagos</button>
+        <button class="btn btn-primary btn-sm" onclick="loadAll()">↻ Actualizar</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card"><div class="kpi-num loading">—</div><div class="kpi-label">Clientes activos</div></div>
+      <div class="kpi-card"><div class="kpi-num loading">—</div><div class="kpi-label">Membresías activas</div></div>
+      <div class="kpi-card"><div class="kpi-num loading">—</div><div class="kpi-label">Ingresos del mes</div></div>
+      <div class="kpi-card"><div class="kpi-num loading">—</div><div class="kpi-label">Nuevos clientes este mes</div></div>
+      <div class="kpi-card"><div class="kpi-num loading">—</div><div class="kpi-label">Membresías por vencer (7d)</div></div>
+      <div class="kpi-card"><div class="kpi-num loading">—</div><div class="kpi-label">Reservas hoy</div></div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="admin-tabs">
+      <button class="admin-tab active" onclick="showTab('graficas',this)">📊 GRÁFICAS</button>
+      <button class="admin-tab" onclick="showTab('clientes',this)">👥 CLIENTES</button>
+      <button class="admin-tab" onclick="showTab('pagos',this)">💳 PAGOS</button>
+      <button class="admin-tab" onclick="showTab('vencer',this)">⚠️ POR VENCER</button>
+    </div>
+
+    <!-- TAB: Gráficas -->
+    <div class="tab-panel active" id="tab-graficas">
+      <div class="grid-2">
+        <div class="chart-wrap">
+          <h3 style="margin-bottom:16px;font-size:18px">INGRESOS MENSUALES (COP)</h3>
+          <canvas id="chartIngresos" height="220"></canvas>
+        </div>
+        <div class="chart-wrap">
+          <h3 style="margin-bottom:16px;font-size:18px">PAGOS POR MÉTODO</h3>
+          <canvas id="chartMetodos" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: Clientes -->
+    <div class="tab-panel" id="tab-clientes">
+      <div class="search-bar">
+        <input type="text" id="searchClientes" class="form-input" placeholder="Buscar por nombre o email..." style="max-width:320px" oninput="searchClientes(this.value)"/>
+        <span style="font-size:13px;color:var(--muted);align-self:center" id="clientesCount"></span>
+      </div>
+      <div class="table-wrap" id="clientesTable">
+        <div style="text-align:center;padding:40px"><span class="spinner" style="margin:0 auto;width:32px;height:32px"></span></div>
+      </div>
+    </div>
+
+    <!-- TAB: Pagos -->
+    <div class="tab-panel" id="tab-pagos">
+      <div class="search-bar" style="margin-bottom:16px">
+        <select id="filtroEstado" class="form-select" style="max-width:180px" onchange="loadPagosAdmin()">
+          <option value="">Todos los estados</option>
+          <option value="APROBADO">Aprobado</option>
+          <option value="PENDIENTE">Pendiente</option>
+          <option value="RECHAZADO">Rechazado</option>
+        </select>
+        <select id="filtroMetodo" class="form-select" style="max-width:200px" onchange="loadPagosAdmin()">
+          <option value="">Todos los métodos</option>
+          <option value="BANCOLOMBIA_TRANSFER">Bancolombia</option>
+          <option value="PSE">PSE</option>
+          <option value="NEQUI">Nequi</option>
+        </select>
+      </div>
+      <div class="table-wrap" id="pagosAdminTable">
+        <div style="text-align:center;padding:40px"><span class="spinner" style="margin:0 auto;width:32px;height:32px"></span></div>
+      </div>
+    </div>
+
+    <!-- TAB: Por vencer -->
+    <div class="tab-panel" id="tab-vencer">
+      <div class="alert alert-warning" style="margin-bottom:20px">
+        ⚠️ Membresías que vencen en los próximos 7 días. Considera notificar a estos clientes.
+      </div>
+      <div class="table-wrap" id="vencerTable">
+        <div style="text-align:center;padding:40px"><span class="spinner" style="margin:0 auto;width:32px;height:32px"></span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let chartIngresos = null;
+let chartMetodos  = null;
+let clientesData  = [];
+
+async function loadAll() {
+  await Promise.all([loadKPIs(), loadGraficas(), loadClientes(), loadPagosAdmin(), loadVencer()]);
+}
+
+// ── KPIs ──────────────────────────────────────────────────────
+async function loadKPIs() {
+  try {
+    const k = await API.admin.getKPIs();
+    const cards = document.querySelectorAll('.kpi-card');
+    const vals  = [
+      { num: k.total_clientes,        sub: 'usuarios registrados' },
+      { num: k.membresias_activas,    sub: 'planes activos' },
+      { num: formatCOP(k.ingresos_mes), sub: 'mes actual' },
+      { num: k.nuevos_clientes_mes,   sub: 'registros nuevos' },
+      { num: k.membresias_por_vencer, sub: 'requieren atención', color: k.membresias_por_vencer > 0 ? 'var(--warning)' : 'var(--accent)' },
+      { num: k.reservas_hoy,          sub: 'reservas de clases' },
+    ];
+    cards.forEach((card, i) => {
+      const v = vals[i];
+      card.querySelector('.kpi-num').textContent  = v.num;
+      card.querySelector('.kpi-num').style.color  = v.color || 'var(--accent)';
+      card.querySelector('.kpi-num').classList.remove('loading');
+      if (card.querySelector('.kpi-sub')) card.querySelector('.kpi-sub').textContent = v.sub;
+      else {
+        const sub = document.createElement('div');
+        sub.className   = 'kpi-sub';
+        sub.textContent = v.sub;
+        card.appendChild(sub);
+      }
+    });
+  } catch(e) { console.error('KPIs:', e); }
+}
+
+// ── Gráficas ──────────────────────────────────────────────────
+async function loadGraficas() {
+  try {
+    const ingresos = await API.admin.getIngresos();
+    const MESES    = ['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+    // Agrupar por mes
+    const byMes = {};
+    ingresos.forEach(r => {
+      const key = `${r.anio}-${String(r.mes).padStart(2,'0')}`;
+      byMes[key] = (byMes[key] || 0) + parseFloat(r.total_ingresos);
+    });
+    const sorted = Object.keys(byMes).sort().slice(-6);
+    const labels = sorted.map(k => { const [y,m]=k.split('-'); return MESES[+m]+' '+y; });
+    const values = sorted.map(k => byMes[k]);
+
+    // Gráfica ingresos
+    const ctx1 = document.getElementById('chartIngresos').getContext('2d');
+    if (chartIngresos) chartIngresos.destroy();
+    chartIngresos = new Chart(ctx1, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Ingresos COP',
+          data: values,
+          backgroundColor: 'rgba(232,255,0,0.25)',
+          borderColor: '#e8ff00',
+          borderWidth: 2,
+          borderRadius: 3,
+        }],
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { labels: { color: '#777' } } },
+        scales: {
+          x: { ticks: { color:'#777' }, grid: { color:'rgba(255,255,255,.05)' } },
+          y: { ticks: { color:'#777', callback: v => '$'+Math.round(v/1000)+'K' }, grid: { color:'rgba(255,255,255,.05)' } },
+        },
+      },
+    });
+
+    // Gráfica métodos de pago
+    const metodosData = {};
+    ingresos.forEach(r => {
+      metodosData[r.metodo_pago] = (metodosData[r.metodo_pago] || 0) + parseFloat(r.total_ingresos);
+    });
+    const ctx2 = document.getElementById('chartMetodos').getContext('2d');
+    if (chartMetodos) chartMetodos.destroy();
+    chartMetodos = new Chart(ctx2, {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(metodosData),
+        datasets: [{
+          data: Object.values(metodosData),
+          backgroundColor: ['#ffcc00','#00aaff','#ee00ff'],
+          borderColor: '#181818',
+          borderWidth: 3,
+        }],
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { labels: { color:'#777' } } },
+      },
+    });
+  } catch(e) { console.error('Gráficas:', e); }
+}
+
+// ── Clientes ──────────────────────────────────────────────────
+async function loadClientes(search='') {
+  try {
+    clientesData = await API.admin.getClientes({ search, limit: 50 });
+    renderClientesTable(clientesData);
+    document.getElementById('clientesCount').textContent = `${clientesData.length} resultados`;
+  } catch { document.getElementById('clientesTable').innerHTML = '<div class="alert alert-error">Error al cargar clientes.</div>'; }
+}
+
+function searchClientes(val) {
+  clearTimeout(window._searchTimer);
+  window._searchTimer = setTimeout(() => loadClientes(val), 400);
+}
+
+function renderClientesTable(clientes) {
+  const el = document.getElementById('clientesTable');
+  if (!clientes.length) { el.innerHTML = '<div class="card" style="text-align:center;padding:32px"><p>No se encontraron clientes.</p></div>'; return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>ID</th><th>Nombre</th><th>Email</th><th>Teléfono</th><th>Membresía</th><th>Registro</th><th>Estado</th><th>Acción</th></tr></thead>
+    <tbody>
+    ${clientes.map(c => `<tr>
+      <td style="font-family:var(--font-mono);font-size:11px">#${c.id_cliente}</td>
+      <td style="color:var(--white)">${c.nombres} ${c.apellidos}</td>
+      <td>${c.email}</td>
+      <td>${c.telefono||'—'}</td>
+      <td><span class="status-pill ${(c.membresia||'sin').toLowerCase()}">${c.plan||'Sin plan'}</span></td>
+      <td>${formatDate(c.fecha_registro)}</td>
+      <td><span class="status-pill ${c.activo?'activa':'vencida'}">${c.activo?'Activo':'Inactivo'}</span></td>
+      <td>
+        <button class="btn btn-secondary btn-sm" onclick="toggleCliente(${c.id_cliente},this)">
+          ${c.activo?'Suspender':'Activar'}
+        </button>
+      </td>
+    </tr>`).join('')}
+    </tbody></table>`;
+}
+
+async function toggleCliente(id, btn) {
+  if (!confirm('¿Cambiar el estado de este cliente?')) return;
+  showLoader(btn, '...');
+  try {
+    await API.admin.toggleCliente(id);
+    toast('Estado actualizado', 'success');
+    loadClientes(document.getElementById('searchClientes').value);
+  } catch(e) {
+    toast(e.message, 'error');
+    hideLoader(btn);
+  }
+}
+
+// ── Pagos admin ───────────────────────────────────────────────
+async function loadPagosAdmin() {
+  const estado = document.getElementById('filtroEstado').value;
+  const metodo = document.getElementById('filtroMetodo').value;
+  try {
+    const pagos = await API.admin.getPagos({ estado, metodo });
+    const el    = document.getElementById('pagosAdminTable');
+    if (!pagos.length) { el.innerHTML = '<div class="card" style="text-align:center;padding:32px"><p>Sin resultados.</p></div>'; return; }
+    el.innerHTML = `<table>
+      <thead><tr><th>Referencia</th><th>Cliente</th><th>Plan</th><th>Método</th><th>Monto</th><th>Estado</th><th>Fecha</th></tr></thead>
+      <tbody>
+      ${pagos.map(p => `<tr>
+        <td style="font-family:var(--font-mono);font-size:10px">${p.referencia_pago}</td>
+        <td><div style="color:var(--white)">${p.cliente}</div><div style="font-size:11px;color:var(--muted)">${p.email}</div></td>
+        <td>${p.plan}</td>
+        <td><span style="font-family:var(--font-mono);font-size:11px">${p.metodo_pago}</span></td>
+        <td style="color:var(--accent)">${formatCOP(p.monto)}</td>
+        <td><span class="status-pill ${(p.estado_pago||'').toLowerCase()}">${p.estado_pago}</span></td>
+        <td>${formatDateTime(p.fecha_pago)}</td>
+      </tr>`).join('')}
+      </tbody></table>`;
+  } catch { document.getElementById('pagosAdminTable').innerHTML = '<div class="alert alert-error">Error al cargar pagos.</div>'; }
+}
+
+// ── Por vencer ────────────────────────────────────────────────
+async function loadVencer() {
+  try {
+    const data = await API.admin.getMembresiasVencer();
+    const el   = document.getElementById('vencerTable');
+    if (!data.length) { el.innerHTML = '<div class="alert alert-success">✓ No hay membresías por vencer en los próximos 7 días.</div>'; return; }
+    el.innerHTML = `<table>
+      <thead><tr><th>Cliente</th><th>Plan</th><th>Vence</th><th>Días restantes</th></tr></thead>
+      <tbody>
+      ${data.map(m => `<tr>
+        <td><div style="color:var(--white)">${m.nombre_completo}</div><div style="font-size:11px;color:var(--muted)">${m.email}</div></td>
+        <td>${m.plan}</td>
+        <td>${formatDate(m.fecha_fin)}</td>
+        <td><span style="color:${m.dias_restantes<=2?'var(--error)':'var(--warning)'};font-family:var(--font-head);font-size:20px">${m.dias_restantes}</span></td>
+      </tr>`).join('')}
+      </tbody></table>`;
+  } catch { document.getElementById('vencerTable').innerHTML = '<div class="alert alert-error">Error.</div>'; }
+}
+
+function exportar(tipo) {
+  const url = API.admin.exportarCSV(tipo);
+  window.open(url + '&token=' + Auth.getToken(), '_blank');
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+loadAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Resultado de Pago — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    body { display:flex; flex-direction:column; min-height:100vh; }
+    .result-wrap { flex:1; display:flex; align-items:center; justify-content:center; padding: calc(var(--nav-h)+40px) 24px 40px; }
+    .result-card { background:var(--card); border:1px solid var(--border); max-width:520px; width:100%; padding:56px 48px; text-align:center; }
+    .result-icon { font-size:80px; margin-bottom:24px; }
+    .result-ref  { font-family:var(--font-mono); font-size:12px; color:var(--muted); margin-top:8px; }
+    .result-ref span { color:var(--accent); }
+    .detail-row  { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid rgba(255,255,255,.05); font-size:14px; }
+    .detail-row:last-child { border:none; }
+    @keyframes bounce { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+    .success-icon { animation: bounce .6s ease 2; }
+    @keyframes shake  { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+    .error-icon   { animation: shake .5s ease; }
+    @keyframes spin2  { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+    .pending-icon { animation: spin2 2s linear infinite; display:inline-block; }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>renderNavbar('');</script>
+
+<div class="result-wrap">
+  <div class="result-card" id="resultCard">
+    <div class="result-icon pending-icon">⏳</div>
+    <h2>Verificando pago...</h2>
+    <p>Por favor espera mientras confirmamos tu transacción.</p>
+    <div style="margin-top:24px"><span class="spinner" style="margin:0 auto;width:32px;height:32px;border-width:3px"></span></div>
+  </div>
+</div>
+
+<script>
+const params  = new URLSearchParams(window.location.search);
+const ref     = params.get('ref');
+const status  = params.get('status'); // puede venir directo desde Wompi redirect
+
+async function checkAndRender() {
+  if (!ref) { renderError('Sin referencia de pago', ''); return; }
+
+  // Si viene el status directo (desde Nequi polling o redirect)
+  if (status === 'APROBADO') { await renderSuccess(ref); return; }
+  if (status === 'RECHAZADO' || status === 'DECLINED') { renderError('Pago rechazado', ref); return; }
+
+  // Consultar la API
+  let intentos = 0;
+  const check = async () => {
+    try {
+      const data = await API.pagos.getEstado(ref);
+      if (data.estado_pago === 'APROBADO')  { await renderSuccess(ref, data); return; }
+      if (data.estado_pago === 'RECHAZADO') { renderError('Pago rechazado por el banco', ref); return; }
+      if (data.estado_pago === 'ANULADO')   { renderError('Pago anulado', ref); return; }
+      // Pendiente: reintentar
+      if (++intentos < 10) setTimeout(check, 3000);
+      else renderPending(ref);
+    } catch {
+      if (++intentos < 10) setTimeout(check, 3000);
+      else renderPending(ref);
+    }
+  };
+  check();
+}
+
+async function renderSuccess(ref, data = null) {
+  let pago = data;
+  if (!pago) { try { pago = await API.pagos.getEstado(ref); } catch {} }
+
+  document.getElementById('resultCard').innerHTML = `
+    <div class="result-icon success-icon">🎉</div>
+    <h2 style="color:var(--accent)">¡PAGO APROBADO!</h2>
+    <p style="font-size:16px;margin:8px 0 4px">Tu membresía ya está activa</p>
+    <div class="result-ref">Referencia: <span>${ref}</span></div>
+
+    <div style="background:rgba(232,255,0,.06);border:1px solid rgba(232,255,0,.2);padding:20px;margin:28px 0;text-align:left">
+      ${pago ? `
+      <div class="detail-row"><span>Plan</span><span style="color:var(--white)">${pago.plan || '—'}</span></div>
+      <div class="detail-row"><span>Método de pago</span><span style="color:var(--white)">${pago.metodo_pago || '—'}</span></div>
+      <div class="detail-row"><span>Monto</span><span style="color:var(--accent)">${formatCOP(pago.monto)}</span></div>
+      <div class="detail-row"><span>Vigencia hasta</span><span style="color:var(--white)">${formatDate(pago.fecha_fin)}</span></div>
+      ` : '<div class="detail-row"><span>Pago procesado exitosamente</span></div>'}
+    </div>
+
+    <p style="font-size:13px;color:var(--muted);margin-bottom:28px">
+      Hemos enviado un correo de confirmación con los detalles de tu membresía. ¡Nos vemos en el gym! 💪
+    </p>
+    <a href="dashboard.html" class="btn btn-primary btn-lg btn-full" style="margin-bottom:12px">VER MI CUENTA</a>
+    <a href="clases.html"    class="btn btn-secondary btn-full">RESERVAR UNA CLASE</a>
+  `;
+}
+
+function renderError(msg, ref) {
+  document.getElementById('resultCard').innerHTML = `
+    <div class="result-icon error-icon">❌</div>
+    <h2 style="color:var(--error)">PAGO NO PROCESADO</h2>
+    <p style="font-size:16px;margin:8px 0">${msg}</p>
+    ${ref ? `<div class="result-ref">Referencia: <span>${ref}</span></div>` : ''}
+    <div style="background:rgba(255,68,68,.08);border:1px solid rgba(255,68,68,.2);padding:16px;margin:24px 0;font-size:13px;color:var(--muted);text-align:left">
+      <p>Posibles causas:</p>
+      <ul style="list-style:disc;padding-left:20px;margin-top:8px">
+        <li>Fondos insuficientes</li>
+        <li>Pago no aprobado en la app</li>
+        <li>Tiempo de sesión agotado</li>
+        <li>Error de conexión</li>
+      </ul>
+    </div>
+    <a href="checkout.html${window.location.search.replace(/&?status=[^&]*/,'')}" class="btn btn-primary btn-full" style="margin-bottom:12px">INTENTAR DE NUEVO</a>
+    <a href="planes.html" class="btn btn-secondary btn-full">VER PLANES</a>
+  `;
+}
+
+function renderPending(ref) {
+  document.getElementById('resultCard').innerHTML = `
+    <div class="result-icon">⏳</div>
+    <h2 style="color:var(--warning)">PAGO EN PROCESO</h2>
+    <p>Tu pago está siendo procesado por el banco. Esto puede tomar algunos minutos.</p>
+    <div class="result-ref">Referencia: <span>${ref}</span></div>
+    <div style="margin:28px 0;padding:16px;background:rgba(255,170,0,.08);border:1px solid rgba(255,170,0,.2);font-size:13px;color:var(--muted)">
+      Recibirás un email de confirmación cuando el pago sea aprobado. Puedes verificar el estado en tu cuenta.
+    </div>
+    <a href="dashboard.html" class="btn btn-primary btn-full" style="margin-bottom:12px">IR A MI CUENTA</a>
+    <button class="btn btn-secondary btn-full" onclick="location.reload()">VERIFICAR ESTADO</button>
+  `;
+}
+
+// Iniciar verificación
+if (!Auth.isLoggedIn()) {
+  window.location.href = 'login.html?redirect=' + encodeURIComponent(window.location.href);
+} else {
+  checkAndRender();
+}
+</script>
+</body>
+</html>

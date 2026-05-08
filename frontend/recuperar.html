@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Recuperar Contraseña — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    body { display: flex; flex-direction: column; min-height: 100vh; }
+    .wrap {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: calc(var(--nav-h) + 40px) 24px 40px;
+      background: radial-gradient(ellipse at 30% 60%, rgba(232,255,0,.04), transparent 60%);
+    }
+    .card-rec {
+      background: var(--card); border: 1px solid var(--border);
+      padding: 48px; max-width: 440px; width: 100%;
+    }
+    .step-indicator {
+      display: flex; gap: 8px; margin-bottom: 32px;
+    }
+    .si-dot {
+      flex: 1; height: 3px; border-radius: 2px;
+      background: var(--border); transition: background .3s;
+    }
+    .si-dot.done { background: var(--accent); }
+    .si-dot.active { background: rgba(232,255,0,.5); }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>renderNavbar('');</script>
+
+<div class="wrap">
+  <div class="card-rec">
+    <div style="text-align:center;margin-bottom:8px">
+      <a href="login.html" style="font-size:13px;color:var(--muted);font-family:var(--font-mono)">← VOLVER AL LOGIN</a>
+    </div>
+    <div style="text-align:center;margin-bottom:28px">
+      <div style="font-family:var(--font-head);font-size:28px">FIT<span style="color:var(--accent)">PRO</span> GYM</div>
+    </div>
+
+    <div class="step-indicator" id="stepDots">
+      <div class="si-dot active" id="dot1"></div>
+      <div class="si-dot" id="dot2"></div>
+      <div class="si-dot" id="dot3"></div>
+    </div>
+
+    <div id="alertZone"></div>
+
+    <!-- PASO 1: Ingresar email -->
+    <div id="paso1">
+      <h2 style="font-size:26px;margin-bottom:8px">RECUPERAR<br/><em style="color:var(--accent)">CONTRASEÑA</em></h2>
+      <p style="font-size:14px;margin-bottom:28px">Ingresa tu email y te enviaremos un enlace para restablecer tu contraseña.</p>
+      <form id="formEmail" novalidate>
+        <div class="form-group">
+          <label class="form-label">Email registrado *</label>
+          <input type="email" id="emailInput" class="form-input" placeholder="tucorreo@email.com" autocomplete="email" required/>
+          <div class="form-error hidden" id="emailErr"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="btnEnviar">ENVIAR ENLACE</button>
+      </form>
+    </div>
+
+    <!-- PASO 2: Email enviado -->
+    <div id="paso2" class="hidden">
+      <div style="text-align:center;padding:8px 0">
+        <div style="font-size:64px;margin-bottom:20px">📧</div>
+        <h2 style="font-size:26px;margin-bottom:12px">¡REVISA TU<br/><em style="color:var(--accent)">CORREO!</em></h2>
+        <p style="font-size:14px;margin-bottom:8px">Hemos enviado un enlace de recuperación a:</p>
+        <p style="color:var(--accent);font-family:var(--font-mono);font-size:15px;margin-bottom:28px" id="emailMostrado"></p>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:28px">
+          El enlace expira en <strong style="color:var(--white)">30 minutos</strong>. Revisa también tu carpeta de spam.
+        </p>
+        <button class="btn btn-secondary btn-full" onclick="reenviar()" id="btnReenviar">
+          ¿No llegó? Reenviar correo
+        </button>
+        <div style="margin-top:12px">
+          <span id="countdownEl" style="font-family:var(--font-mono);font-size:12px;color:var(--muted)"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASO 3: Nueva contraseña (cuando llega desde el enlace del email) -->
+    <div id="paso3" class="hidden">
+      <h2 style="font-size:26px;margin-bottom:8px">NUEVA<br/><em style="color:var(--accent)">CONTRASEÑA</em></h2>
+      <p style="font-size:14px;margin-bottom:28px">Elige una contraseña segura para tu cuenta.</p>
+      <form id="formNuevaPass" novalidate>
+        <div class="form-group">
+          <label class="form-label">Nueva contraseña *</label>
+          <div style="position:relative">
+            <input type="password" id="nuevaPass" class="form-input" placeholder="Mínimo 8 caracteres" required oninput="checkStr(this.value)"/>
+            <button type="button" onclick="toggle('nuevaPass')" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">👁</button>
+          </div>
+          <div style="height:3px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden">
+            <div id="strBar" style="height:100%;border-radius:2px;width:0%;transition:all .3s"></div>
+          </div>
+          <div class="form-error hidden" id="passErr"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirmar nueva contraseña *</label>
+          <input type="password" id="confPass" class="form-input" placeholder="Repite la contraseña" required/>
+          <div class="form-error hidden" id="confErr"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="btnCambiar">CAMBIAR CONTRASEÑA</button>
+      </form>
+    </div>
+
+    <!-- PASO 4: Éxito -->
+    <div id="paso4" class="hidden" style="text-align:center;padding:16px 0">
+      <div style="font-size:64px;margin-bottom:20px">✅</div>
+      <h2 style="font-size:26px;color:var(--accent)">¡CONTRASEÑA<br/>CAMBIADA!</em></h2>
+      <p style="font-size:14px;margin:16px 0 28px">Tu contraseña se actualizó correctamente. Ya puedes iniciar sesión.</p>
+      <a href="login.html" class="btn btn-primary btn-lg btn-full">IR AL LOGIN</a>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const params       = new URLSearchParams(window.location.search);
+const tokenReset   = params.get('token');
+let   emailGuardado = '';
+let   reenviarTimer = null;
+
+// Si tiene token de reset → mostrar paso 3
+if (tokenReset) {
+  showPaso(3);
+}
+
+// ── Paso 1: Solicitar email ───────────────────────────────────
+document.getElementById('formEmail').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('emailInput').value.trim();
+  const errEl = document.getElementById('emailErr');
+
+  errEl.classList.add('hidden');
+  document.getElementById('alertZone').innerHTML = '';
+
+  if (!email || !/\S+@\S+\.\S+/.test(email)) {
+    errEl.textContent = 'Ingresa un email válido';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  const btn = document.getElementById('btnEnviar');
+  showLoader(btn, 'Enviando...');
+
+  try {
+    // Llamada al backend (endpoint de recuperación)
+    await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    // Siempre mostrar éxito (no revelar si el email existe)
+    emailGuardado = email;
+    document.getElementById('emailMostrado').textContent = email;
+    showPaso(2);
+    startCountdown(60);
+  } catch {
+    // Igual mostramos el paso 2 por seguridad
+    emailGuardado = email;
+    document.getElementById('emailMostrado').textContent = email;
+    showPaso(2);
+    startCountdown(60);
+  } finally {
+    hideLoader(btn);
+  }
+});
+
+// ── Reenviar ──────────────────────────────────────────────────
+async function reenviar() {
+  if (!emailGuardado) return;
+  const btn = document.getElementById('btnReenviar');
+  showLoader(btn, 'Enviando...');
+  try {
+    await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: emailGuardado }),
+    });
+    toast('Correo reenviado. Revisa tu bandeja.', 'success');
+    startCountdown(60);
+  } catch {
+    toast('Correo reenviado.', 'success');
+    startCountdown(60);
+  } finally {
+    hideLoader(btn);
+  }
+}
+
+function startCountdown(seconds) {
+  const btn   = document.getElementById('btnReenviar');
+  const label = document.getElementById('countdownEl');
+  btn.disabled = true;
+  clearInterval(reenviarTimer);
+  let t = seconds;
+  reenviarTimer = setInterval(() => {
+    label.textContent = `Puedes reenviar en ${t}s`;
+    if (--t < 0) {
+      clearInterval(reenviarTimer);
+      btn.disabled       = false;
+      label.textContent  = '';
+    }
+  }, 1000);
+}
+
+// ── Paso 3: Nueva contraseña ──────────────────────────────────
+document.getElementById('formNuevaPass').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pass  = document.getElementById('nuevaPass').value;
+  const conf  = document.getElementById('confPass').value;
+  let valid   = true;
+
+  document.querySelectorAll('.form-error').forEach(el => el.classList.add('hidden'));
+
+  if (!pass || pass.length < 8) {
+    showErr('passErr', 'Mínimo 8 caracteres'); valid = false;
+  }
+  if (pass !== conf) {
+    showErr('confErr', 'Las contraseñas no coinciden'); valid = false;
+  }
+  if (!valid) return;
+
+  const btn = document.getElementById('btnCambiar');
+  showLoader(btn, 'Guardando...');
+
+  try {
+    const res = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: tokenReset, contrasena: pass }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    showPaso(4);
+  } catch (err) {
+    document.getElementById('alertZone').innerHTML =
+      `<div class="alert alert-error">${err.message || 'El enlace es inválido o expiró. Solicita uno nuevo.'}</div>`;
+    setTimeout(() => showPaso(1), 3000);
+  } finally {
+    hideLoader(btn);
+  }
+});
+
+// ── Helpers ───────────────────────────────────────────────────
+function showPaso(n) {
+  [1,2,3,4].forEach(i => document.getElementById(`paso${i}`).classList.toggle('hidden', i !== n));
+  // Dots
+  ['dot1','dot2','dot3'].forEach((id,i) => {
+    const el = document.getElementById(id);
+    el.className = 'si-dot' + (i+1 < n ? ' done' : i+1 === n ? ' active' : '');
+  });
+}
+
+function toggle(id) {
+  const el = document.getElementById(id);
+  el.type  = el.type === 'password' ? 'text' : 'password';
+}
+
+function checkStr(val) {
+  let score = 0;
+  if (val.length >= 8)     score++;
+  if (/[A-Z]/.test(val))  score++;
+  if (/[0-9]/.test(val))  score++;
+  if (/\W/.test(val))     score++;
+  const colors = ['transparent','var(--error)','var(--warning)','#88cc00','var(--success)'];
+  const bar = document.getElementById('strBar');
+  bar.style.width      = (score * 25) + '%';
+  bar.style.background = colors[score];
+}
+
+function showErr(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.classList.remove('hidden');
+}
+</script>
+</body>
+</html>

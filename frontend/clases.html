@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Clases y Horarios — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    .page-hero { padding: calc(var(--nav-h) + 64px) 0 64px; background: var(--dark); border-bottom: 1px solid var(--border); text-align: center; }
+    .filters { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 32px; }
+    .filter-btn { padding: 8px 18px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; background: var(--dark); border: 1px solid var(--border); color: var(--muted); cursor: pointer; border-radius: 2px; transition: all .2s; }
+    .filter-btn.active, .filter-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(232,255,0,.06); }
+    .day-nav { display: flex; gap: 8px; margin-bottom: 32px; overflow-x: auto; padding-bottom: 4px; }
+    .day-btn { flex-shrink: 0; padding: 10px 20px; background: var(--dark); border: 1px solid var(--border); color: var(--muted); font-family: var(--font-mono); font-size: 12px; cursor: pointer; border-radius: 2px; transition: all .2s; }
+    .day-btn.active { background: var(--accent); color: var(--black); border-color: var(--accent); font-weight: 700; }
+    .classes-list { display: flex; flex-direction: column; gap: 12px; }
+    .class-row { background: var(--card); border: 1px solid var(--border); padding: 20px 24px; display: flex; align-items: center; gap: 24px; border-radius: 4px; transition: border-color .2s; }
+    .class-row:hover { border-color: rgba(232,255,0,.3); }
+    .class-color-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .class-time { font-family: var(--font-mono); font-size: 18px; color: var(--white); font-weight: 700; min-width: 60px; }
+    .class-duration { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .class-name { font-family: var(--font-head); font-size: 22px; color: var(--white); }
+    .class-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    .class-tag { font-size: 11px; font-family: var(--font-mono); padding: 2px 8px; background: rgba(255,255,255,.05); border: 1px solid var(--border); color: var(--muted); }
+    .class-trainer { color: var(--muted); font-size: 13px; min-width: 120px; }
+    .class-cupos { text-align: center; min-width: 80px; }
+    .cupos-num { font-family: var(--font-head); font-size: 28px; color: var(--accent); }
+    .cupos-label { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+    .class-actions { margin-left: auto; display: flex; gap: 8px; }
+    /* Modal reserva */
+    .modal-plan-warn { background: rgba(255,170,0,.1); border: 1px solid rgba(255,170,0,.3); padding: 14px; font-size: 13px; color: var(--warning); margin-bottom: 20px; border-radius: 4px; }
+    @media(max-width:768px){
+      .class-row { flex-wrap: wrap; }
+      .class-actions { margin-left: 0; width: 100%; }
+      .class-actions .btn { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>renderNavbar('clases');</script>
+
+<div class="page-hero">
+  <div class="container">
+    <span class="section-label">Reserva tu cupo online</span>
+    <h1>CLASES Y <em style="color:var(--accent)">HORARIOS</em></h1>
+    <p style="font-size:17px;max-width:480px;margin:12px auto 0">+18 clases semanales para todos los niveles. Reserva tu cupo en segundos.</p>
+  </div>
+</div>
+
+<section class="section" style="padding-top:48px">
+  <div class="container">
+
+    <!-- Filtros de tipo -->
+    <div class="filters" id="filtersContainer">
+      <button class="filter-btn active" onclick="setFilter('todos', this)">TODOS</button>
+    </div>
+
+    <!-- Navegación de días -->
+    <div class="day-nav" id="dayNav">
+      <button class="day-btn active" onclick="setDay(1,this)">Lunes</button>
+      <button class="day-btn" onclick="setDay(2,this)">Martes</button>
+      <button class="day-btn" onclick="setDay(3,this)">Miércoles</button>
+      <button class="day-btn" onclick="setDay(4,this)">Jueves</button>
+      <button class="day-btn" onclick="setDay(5,this)">Viernes</button>
+      <button class="day-btn" onclick="setDay(6,this)">Sábado</button>
+      <button class="day-btn" onclick="setDay(7,this)">Domingo</button>
+    </div>
+
+    <!-- Fecha seleccionada -->
+    <div style="margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      <div>
+        <span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">FECHA DE CLASE</span>
+        <input type="date" id="fechaClase" class="form-input" style="margin-top:6px;width:auto;display:inline-block;margin-left:12px" />
+      </div>
+      <p style="font-size:13px" id="dayTitle"></p>
+    </div>
+
+    <div id="classesList" class="classes-list">
+      <div style="text-align:center;padding:40px"><span class="spinner" style="margin:0 auto;width:36px;height:36px"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- Modal Reserva -->
+<div class="modal-overlay" id="reservaModal">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <h3 id="modalClaseNombre">Reservar Clase</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody">
+      <div style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:6px">
+          <span>Horario:</span><span id="modalHorario" style="color:var(--white)"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:6px">
+          <span>Entrenador:</span><span id="modalEntrenador" style="color:var(--white)"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)">
+          <span>Cupos disponibles:</span><span id="modalCupos" style="color:var(--accent);font-weight:700"></span>
+        </div>
+      </div>
+      <div id="modalWarn" class="hidden modal-plan-warn">
+        ⚠️ Necesitas una membresía activa para reservar clases.
+        <a href="planes.html" style="color:var(--warning);text-decoration:underline">Ver planes</a>
+      </div>
+      <button class="btn btn-primary btn-full" id="btnConfirmar" onclick="confirmarReserva()">CONFIRMAR RESERVA</button>
+      <button class="btn btn-secondary btn-full" style="margin-top:10px" onclick="closeModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+renderFooter();
+
+let todasClases = [];
+let filtroActual = 'todos';
+let diaActual    = 1;
+let claseSeleccionada = null;
+
+// Inicializar fecha de hoy
+const today = new Date();
+document.getElementById('fechaClase').value = today.toISOString().split('T')[0];
+document.getElementById('fechaClase').min   = today.toISOString().split('T')[0];
+document.getElementById('fechaClase').addEventListener('change', renderClases);
+
+async function loadClases() {
+  try {
+    todasClases = await API.clases.getAll();
+
+    // Construir filtros de tipo
+    const tipos = [...new Set(todasClases.map(c => c.tipo))];
+    const filtersEl = document.getElementById('filtersContainer');
+    tipos.forEach(t => {
+      const btn = document.createElement('button');
+      btn.className = 'filter-btn';
+      btn.textContent = t.toUpperCase();
+      btn.onclick = function() { setFilter(t, this); };
+      filtersEl.appendChild(btn);
+    });
+
+    renderClases();
+  } catch {
+    document.getElementById('classesList').innerHTML =
+      '<div class="alert alert-error">Error al cargar las clases.</div>';
+  }
+}
+
+function setFilter(tipo, btn) {
+  filtroActual = tipo;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderClases();
+}
+
+function setDay(dia, btn) {
+  diaActual = dia;
+  document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderClases();
+}
+
+function renderClases() {
+  const fecha   = document.getElementById('fechaClase').value;
+  const dateObj = new Date(fecha + 'T00:00:00');
+  const diaSemana = dateObj.getDay() === 0 ? 7 : dateObj.getDay(); // 1=Lun,7=Dom
+
+  // Si la fecha seleccionada corresponde a un día, sincronizar botones
+  document.querySelectorAll('.day-btn').forEach((b,i) => b.classList.toggle('active', i+1 === diaSemana));
+  diaActual = diaSemana;
+  document.getElementById('dayTitle').textContent = `Clases del ${dateObj.toLocaleDateString('es-CO', { weekday:'long', day:'2-digit', month:'long' })}`;
+
+  let filtradas = todasClases.filter(c => c.dia_semana === diaActual);
+  if (filtroActual !== 'todos') filtradas = filtradas.filter(c => c.tipo === filtroActual);
+
+  const list = document.getElementById('classesList');
+  if (!filtradas.length) {
+    list.innerHTML = '<div class="card" style="text-align:center;padding:48px"><span style="font-size:48px">📅</span><p style="margin-top:16px">No hay clases este día con ese filtro.</p></div>';
+    return;
+  }
+
+  list.innerHTML = filtradas.map(c => `
+    <div class="class-row" id="class-${c.id_clase}">
+      <div class="class-color-dot" style="background:${c.color||'#e8ff00'}"></div>
+      <div>
+        <div class="class-time">${timeStr(c.hora_inicio)}</div>
+        <div class="class-duration">${c.duracion_min} min</div>
+      </div>
+      <div style="flex:1">
+        <div class="class-name">${c.nombre}</div>
+        <div class="class-meta">
+          <span class="class-tag">${c.tipo}</span>
+          <span class="class-tag">${c.nivel||'Todos los niveles'}</span>
+          ${c.salon ? `<span class="class-tag">📍 ${c.salon}</span>` : ''}
+        </div>
+      </div>
+      <div class="class-trainer">
+        <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">ENTRENADOR</div>
+        <div style="font-size:14px;color:var(--white);margin-top:2px">${c.entrenador||'Por asignar'}</div>
+      </div>
+      <div class="class-cupos">
+        <div class="cupos-num" id="cupos-${c.id_clase}">—</div>
+        <div class="cupos-label">CUPOS</div>
+      </div>
+      <div class="class-actions">
+        <button class="btn btn-primary btn-sm" onclick="openReservaModal(${c.id_clase},'${c.nombre}','${timeStr(c.hora_inicio)}','${c.entrenador||''}')">
+          RESERVAR
+        </button>
+      </div>
+    </div>
+  `).join('');
+
+  // Cargar cupos en paralelo
+  const fecha2 = document.getElementById('fechaClase').value;
+  filtradas.forEach(c => {
+    API.clases.getCupos(c.id_clase, fecha2).then(data => {
+      const el = document.getElementById(`cupos-${c.id_clase}`);
+      if (el) {
+        el.textContent = data.disponibles;
+        el.style.color = data.disponibles === 0 ? 'var(--error)' : data.disponibles <= 3 ? 'var(--warning)' : 'var(--accent)';
+      }
+    }).catch(() => {});
+  });
+}
+
+function openReservaModal(id, nombre, hora, entrenador) {
+  claseSeleccionada = id;
+  document.getElementById('modalClaseNombre').textContent = nombre;
+  document.getElementById('modalHorario').textContent     = hora;
+  document.getElementById('modalEntrenador').textContent  = entrenador || 'Por asignar';
+
+  const cuposEl = document.getElementById(`cupos-${id}`);
+  document.getElementById('modalCupos').textContent = cuposEl ? cuposEl.textContent : '—';
+
+  const noAuth = !Auth.isLoggedIn();
+  document.getElementById('modalWarn').classList.toggle('hidden', !noAuth);
+  document.getElementById('btnConfirmar').disabled = noAuth;
+
+  document.getElementById('reservaModal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('reservaModal').classList.remove('open');
+  claseSeleccionada = null;
+}
+
+async function confirmarReserva() {
+  if (!Auth.isLoggedIn()) { window.location.href = 'login.html'; return; }
+  const btn   = document.getElementById('btnConfirmar');
+  const fecha = document.getElementById('fechaClase').value;
+  showLoader(btn, 'Reservando...');
+  try {
+    await API.clases.reservar(claseSeleccionada, fecha);
+    toast('¡Cupo reservado exitosamente! 🎉', 'success');
+    closeModal();
+    renderClases();
+  } catch(e) {
+    toast(e.message || 'Error al reservar', 'error');
+  } finally {
+    hideLoader(btn);
+  }
+}
+
+loadClases();
+</script>
+</body>
+</html>

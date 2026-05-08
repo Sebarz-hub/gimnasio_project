@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Iniciar Sesión — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    body { display: flex; flex-direction: column; min-height: 100vh; }
+    .login-wrap {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: calc(var(--nav-h) + 40px) 24px 40px;
+      position: relative; overflow: hidden;
+    }
+    .login-bg {
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 20% 50%, rgba(232,255,0,.05) 0%, transparent 60%);
+    }
+    .login-card { background: var(--card); border: 1px solid var(--border); padding: 48px; max-width: 460px; width: 100%; position: relative; z-index: 1; }
+    .login-logo { font-family: var(--font-head); font-size: 32px; text-align: center; margin-bottom: 32px; }
+    .login-logo span { color: var(--accent); }
+    .divider { display: flex; align-items: center; gap: 12px; margin: 24px 0; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .divider span { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+  // Si ya está logueado redirigir
+  if (Auth.isLoggedIn()) window.location.href = 'dashboard.html';
+  renderNavbar('');
+</script>
+
+<div class="login-wrap">
+  <div class="login-bg"></div>
+  <div class="login-card">
+    <div class="login-logo">FIT<span>PRO</span> GYM</div>
+    <h2 style="text-align:center;font-size:28px;margin-bottom:6px">BIENVENIDO</h2>
+    <p style="text-align:center;margin-bottom:32px;font-size:14px">Ingresa a tu cuenta para continuar</p>
+
+    <div id="alertZone"></div>
+
+    <form id="loginForm" novalidate>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" id="email" class="form-input" placeholder="tucorreo@email.com" autocomplete="email" required/>
+        <div class="form-error hidden" id="emailErr"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" style="display:flex;justify-content:space-between">
+          Contraseña
+          <a href="recuperar.html" style="color:var(--accent);font-size:11px">¿Olvidaste tu contraseña?</a>
+        </label>
+        <div style="position:relative">
+          <input type="password" id="contrasena" class="form-input" placeholder="Tu contraseña" autocomplete="current-password" required/>
+          <button type="button" id="togglePass" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">👁</button>
+        </div>
+        <div class="form-error hidden" id="passErr"></div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full" style="margin-top:8px" id="btnLogin">INGRESAR</button>
+    </form>
+
+    <div class="divider"><span>¿No tienes cuenta?</span></div>
+
+    <a href="registro.html" class="btn btn-secondary btn-full">CREAR CUENTA GRATIS</a>
+
+    <p style="text-align:center;font-size:12px;color:var(--muted);margin-top:24px">
+      Al ingresar aceptas nuestros
+      <a href="#" style="color:var(--accent)">Términos de Servicio</a> y
+      <a href="#" style="color:var(--accent)">Política de Privacidad</a>
+    </p>
+  </div>
+</div>
+
+<script>
+const form     = document.getElementById('loginForm');
+const emailEl  = document.getElementById('email');
+const passEl   = document.getElementById('contrasena');
+
+// Toggle contraseña visible
+document.getElementById('togglePass').addEventListener('click', () => {
+  passEl.type = passEl.type === 'password' ? 'text' : 'password';
+});
+
+// Pre-fill email si viene de registro
+const params = new URLSearchParams(window.location.search);
+if (params.get('email')) emailEl.value = params.get('email');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearErrors();
+
+  const email     = emailEl.value.trim();
+  const contrasena = passEl.value;
+  let valid = true;
+
+  if (!email || !/\S+@\S+\.\S+/.test(email)) {
+    showErr('emailErr', 'Ingresa un email válido'); valid = false;
+  }
+  if (!contrasena || contrasena.length < 6) {
+    showErr('passErr', 'Ingresa tu contraseña'); valid = false;
+  }
+  if (!valid) return;
+
+  const btn = document.getElementById('btnLogin');
+  showLoader(btn, 'Ingresando...');
+
+  try {
+    const data = await API.auth.login({ email, contrasena });
+    Auth.setSession(data.token, data.user);
+    toast('¡Bienvenido, ' + data.user.nombres + '! 💪', 'success');
+
+    const redirect = params.get('redirect');
+    setTimeout(() => {
+      window.location.href = redirect || (Auth.isAdmin() ? 'admin.html' : 'dashboard.html');
+    }, 800);
+  } catch(err) {
+    showAlert(err.message || 'Credenciales incorrectas. Verifica tu email y contraseña.', 'error');
+  } finally {
+    hideLoader(btn);
+  }
+});
+
+function showErr(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+function clearErrors() {
+  document.querySelectorAll('.form-error').forEach(e => e.classList.add('hidden'));
+  document.getElementById('alertZone').innerHTML = '';
+}
+function showAlert(msg, type) {
+  document.getElementById('alertZone').innerHTML =
+    `<div class="alert alert-${type}">${msg}</div>`;
+}
+</script>
+</body>
+</html>

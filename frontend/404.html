@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Página no encontrada — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    body { display: flex; flex-direction: column; min-height: 100vh; }
+    .notfound-wrap {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: calc(var(--nav-h) + 40px) 24px 40px;
+      text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .bg-num {
+      position: absolute;
+      font-family: var(--font-head); font-size: 40vw;
+      color: rgba(232,255,0,.03); line-height: 1;
+      top: 50%; left: 50%; transform: translate(-50%,-50%);
+      pointer-events: none; user-select: none;
+    }
+    .content { position: relative; z-index: 1; max-width: 520px; }
+    .content h1 { font-size: clamp(60px,12vw,120px); color: var(--accent); margin-bottom: 0; }
+    .content h2 { font-size: clamp(20px,3vw,36px); margin-bottom: 16px; }
+    .links-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 36px; }
+    .link-card {
+      background: var(--card); border: 1px solid var(--border);
+      padding: 20px; text-align: center;
+      border-radius: 4px; transition: all .2s;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .link-card:hover { border-color: rgba(232,255,0,.3); transform: translateY(-2px); }
+    .link-card .lc-icon { font-size: 28px; }
+    .link-card .lc-label { font-family: var(--font-head); font-size: 16px; color: var(--white); }
+    .link-card .lc-desc  { font-size: 12px; color: var(--muted); }
+    @media(max-width:480px){ .links-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>renderNavbar('');</script>
+
+<div class="notfound-wrap">
+  <div class="bg-num">404</div>
+  <div class="content">
+    <h1>404</h1>
+    <h2>PÁGINA NO ENCONTRADA</h2>
+    <p style="font-size:16px;max-width:380px;margin:0 auto">
+      La página que buscas no existe o fue movida. Usa los enlaces de abajo para continuar.
+    </p>
+
+    <div class="links-grid">
+      <a href="index.html" class="link-card">
+        <span class="lc-icon">🏠</span>
+        <span class="lc-label">Inicio</span>
+        <span class="lc-desc">Volver a la página principal</span>
+      </a>
+      <a href="planes.html" class="link-card">
+        <span class="lc-icon">💳</span>
+        <span class="lc-label">Planes</span>
+        <span class="lc-desc">Ver membresías disponibles</span>
+      </a>
+      <a href="clases.html" class="link-card">
+        <span class="lc-icon">📅</span>
+        <span class="lc-label">Clases</span>
+        <span class="lc-desc">Horario y reservas</span>
+      </a>
+      <a href="dashboard.html" class="link-card">
+        <span class="lc-icon">👤</span>
+        <span class="lc-label">Mi Cuenta</span>
+        <span class="lc-desc">Acceder a mi portal</span>
+      </a>
+    </div>
+
+    <div style="margin-top:32px">
+      <a href="javascript:history.back()" class="btn btn-secondary">← VOLVER ATRÁS</a>
+    </div>
+  </div>
+</div>
+
+<script>renderFooter();</script>
+</body>
+</html>

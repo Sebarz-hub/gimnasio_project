@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Planes y Precios — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    .page-hero { padding: calc(var(--nav-h) + 64px) 0 64px; background: var(--dark); border-bottom: 1px solid var(--border); text-align: center; }
+    .toggle-wrap { display: inline-flex; background: var(--dark); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin: 28px auto 0; }
+    .toggle-btn { padding: 10px 28px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px; cursor: pointer; border: none; background: transparent; color: var(--muted); transition: all .2s; }
+    .toggle-btn.active { background: var(--accent); color: var(--black); font-weight: 700; }
+    .savings-badge { display: inline-block; background: rgba(232,255,0,.15); border: 1px solid rgba(232,255,0,.3); color: var(--accent); font-family: var(--font-mono); font-size: 11px; padding: 3px 10px; margin-left: 8px; }
+    .comparativa { margin-top: 80px; }
+    .comparativa table { width: 100%; border-collapse: collapse; }
+    .comparativa thead th { background: var(--dark); padding: 16px; text-align: center; font-family: var(--font-mono); font-size: 12px; color: var(--accent); letter-spacing: 1px; border-bottom: 1px solid var(--border); }
+    .comparativa thead th:first-child { text-align: left; }
+    .comparativa tbody td { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,.04); font-size: 14px; color: var(--muted); text-align: center; }
+    .comparativa tbody td:first-child { text-align: left; color: var(--text); }
+    .comparativa tbody tr:hover td { background: rgba(255,255,255,.02); }
+    .check-yes { color: var(--success); font-size: 18px; }
+    .check-no  { color: var(--muted2); font-size: 18px; }
+    .faq-item  { border-bottom: 1px solid var(--border); }
+    .faq-q { width: 100%; background: none; border: none; color: var(--text); font-size: 16px; font-family: var(--font-body); padding: 20px 0; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; }
+    .faq-q:hover { color: var(--accent); }
+    .faq-icon { font-size: 22px; color: var(--accent); flex-shrink: 0; transition: transform .3s; }
+    .faq-a { max-height: 0; overflow: hidden; transition: max-height .4s ease; }
+    .faq-a.open { max-height: 200px; }
+    .faq-a p { padding-bottom: 20px; font-size: 14px; color: var(--muted); }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>renderNavbar('planes');</script>
+
+<!-- HERO -->
+<div class="page-hero">
+  <div class="container">
+    <span class="section-label">Sin permanencia · Cancela cuando quieras</span>
+    <h1>PLANES Y <em style="color:var(--accent)">PRECIOS</em></h1>
+    <p style="font-size:17px;max-width:500px;margin:12px auto 0">Elige el plan perfecto para tus metas. Todos incluyen acceso a equipos y vestuarios.</p>
+    <div class="toggle-wrap">
+      <button class="toggle-btn active" id="btnMensual" onclick="setTipo('mensual')">MENSUAL</button>
+      <button class="toggle-btn" id="btnAnual" onclick="setTipo('anual')">ANUAL <span class="savings-badge">-20%</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- PLANES -->
+<section class="section">
+  <div class="container">
+    <div id="planesGrid" class="grid-3">
+      <!-- JS -->
+      <div class="card" style="text-align:center;padding:60px"><span class="spinner" style="margin:0 auto"></span></div>
+    </div>
+
+    <!-- COMPARATIVA -->
+    <div class="comparativa">
+      <h2 class="text-center" style="margin-bottom:32px">COMPARATIVA <em style="color:var(--accent)">DETALLADA</em></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:40%">Beneficio</th>
+              <th>Básico</th>
+              <th>Pro</th>
+              <th>Élite</th>
+            </tr>
+          </thead>
+          <tbody id="comparativaBody">
+            <tr><td>Acceso a equipos</td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+            <tr><td>Clases grupales (mensual)</td><td>8 clases</td><td>Ilimitadas</td><td>Ilimitadas</td></tr>
+            <tr><td>Acceso a sauna</td><td><span class="check-no">✗</span></td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+            <tr><td>Entrenador personal</td><td><span class="check-no">✗</span></td><td><span class="check-no">✗</span></td><td><span class="check-yes">✓</span></td></tr>
+            <tr><td>Asesoría nutricional</td><td><span class="check-no">✗</span></td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+            <tr><td>Acceso horario extendido</td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+            <tr><td>Portal web / App</td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+            <tr><td>Reserva de clases online</td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+            <tr><td>Descuento en tienda</td><td><span class="check-no">✗</span></td><td>10%</td><td>20%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MÉTODOS DE PAGO -->
+    <div style="margin-top:80px;text-align:center">
+      <span class="section-label">Métodos de pago aceptados</span>
+      <h2>PAGA CON TU <em style="color:var(--accent)">MÉTODO FAVORITO</em></h2>
+      <div style="display:flex;gap:24px;justify-content:center;flex-wrap:wrap;margin-top:36px">
+        <div class="card card-sm" style="text-align:center;min-width:180px">
+          <div style="font-family:var(--font-head);font-size:28px;color:#ffcc00;margin-bottom:8px">BANCOLOMBIA</div>
+          <p style="font-size:13px">Transferencia directa desde tu cuenta</p>
+        </div>
+        <div class="card card-sm" style="text-align:center;min-width:180px">
+          <div style="font-family:var(--font-head);font-size:28px;color:#00aaff;margin-bottom:8px">PSE</div>
+          <p style="font-size:13px">Débito desde cualquier banco colombiano</p>
+        </div>
+        <div class="card card-sm" style="text-align:center;min-width:180px">
+          <div style="font-family:var(--font-head);font-size:28px;color:#ee00ff;margin-bottom:8px">NEQUI</div>
+          <p style="font-size:13px">Aprueba con un toque desde la app</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- FAQ -->
+    <div style="margin-top:80px;max-width:720px;margin-left:auto;margin-right:auto">
+      <h2 class="text-center" style="margin-bottom:36px">PREGUNTAS <em style="color:var(--accent)">FRECUENTES</em></h2>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">¿Hay contrato de permanencia? <span class="faq-icon">+</span></button>
+        <div class="faq-a"><p>No. Todos nuestros planes son mes a mes sin permanencia. Puedes cancelar en cualquier momento sin penalización desde tu portal de usuario.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">¿Cuándo se activa mi membresía? <span class="faq-icon">+</span></button>
+        <div class="faq-a"><p>Inmediatamente después de confirmarse el pago. Recibirás un email de confirmación con todos los detalles de tu membresía.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">¿Puedo cambiar de plan? <span class="faq-icon">+</span></button>
+        <div class="faq-a"><p>Sí, puedes hacer upgrade en cualquier momento. El cambio aplica a partir del siguiente ciclo de facturación.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">¿Cómo funciona el pago anual? <span class="faq-icon">+</span></button>
+        <div class="faq-a"><p>El plan anual se cobra una sola vez con un descuento del 20% sobre el precio mensual. Es la mejor opción si te comprometes con tu transformación.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">¿Es seguro pagar con PSE o Nequi? <span class="faq-icon">+</span></button>
+        <div class="faq-a"><p>Sí. Utilizamos Wompi (plataforma de pagos de Bancolombia) con certificación PCI-DSS. Nunca almacenamos datos de tu cuenta bancaria.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+renderFooter();
+
+let planesData = [];
+let tipoActual = 'mensual';
+
+async function loadPlanes() {
+  try {
+    planesData = await API.planes.getAll();
+    renderPlanes();
+  } catch {
+    document.getElementById('planesGrid').innerHTML =
+      '<div class="alert alert-error" style="grid-column:1/-1">Error al cargar los planes. Intente de nuevo.</div>';
+  }
+}
+
+function renderPlanes() {
+  const container = document.getElementById('planesGrid');
+  container.innerHTML = planesData.map(p => {
+    const precio = tipoActual === 'anual' && p.precio_anual
+      ? p.precio_anual
+      : p.precio_mensual;
+    const periodo = tipoActual === 'anual' ? '/ año' : '/ mes';
+    const url = Auth.isLoggedIn() ? `checkout.html?plan=${p.id_plan}&tipo=${tipoActual}` : `registro.html?plan=${p.id_plan}`;
+    return `
+    <div class="pricing-card ${p.destacado ? 'featured' : ''}">
+      ${p.destacado ? '<div class="pricing-badge">⭐ MÁS POPULAR</div>' : ''}
+      <div class="pricing-name">${p.nombre}</div>
+      <p style="font-size:13px;color:var(--muted);min-height:48px">${p.descripcion}</p>
+      <div class="pricing-price">
+        <sup>$</sup>${formatCOP(precio).replace('$','').replace('COP','').trim()}
+      </div>
+      <div class="pricing-period">COP ${periodo}</div>
+      ${tipoActual === 'anual' ? `<div style="font-size:12px;color:var(--success);margin-top:4px">Ahorras ${formatCOP(p.precio_mensual*12 - p.precio_anual)}</div>` : ''}
+      <ul class="pricing-features">
+        <li><span class="check">✓</span> Acceso ilimitado a equipos</li>
+        <li><span class="${p.acceso_clases?'check':'cross'}">${p.acceso_clases?'✓':'✗'}</span>
+          Clases grupales ${p.max_clases_mes ? `(${p.max_clases_mes}/mes)` : 'ilimitadas'}</li>
+        <li><span class="${p.acceso_sauna?'check':'cross'}">${p.acceso_sauna?'✓':'✗'}</span> Sauna</li>
+        <li><span class="${p.entrenador_personal?'check':'cross'}">${p.entrenador_personal?'✓':'✗'}</span> Entrenador personal</li>
+        <li><span class="check">✓</span> Vestuarios y duchas</li>
+        <li><span class="check">✓</span> Portal web & reservas</li>
+      </ul>
+      <a href="${url}" class="btn btn-primary btn-full">ELEGIR ${p.nombre.toUpperCase()}</a>
+    </div>`;
+  }).join('');
+}
+
+function setTipo(tipo) {
+  tipoActual = tipo;
+  document.getElementById('btnMensual').classList.toggle('active', tipo === 'mensual');
+  document.getElementById('btnAnual').classList.toggle('active', tipo === 'anual');
+  renderPlanes();
+}
+
+function toggleFaq(btn) {
+  const answer = btn.nextElementSibling;
+  const icon   = btn.querySelector('.faq-icon');
+  answer.classList.toggle('open');
+  icon.textContent = answer.classList.contains('open') ? '−' : '+';
+  icon.style.transform = answer.classList.contains('open') ? 'rotate(0deg)' : '';
+}
+
+loadPlanes();
+</script>
+</body>
+</html>

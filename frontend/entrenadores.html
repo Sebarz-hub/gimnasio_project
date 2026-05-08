@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Entrenadores — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    .page-hero { padding: calc(var(--nav-h) + 64px) 0 64px; background: var(--dark); border-bottom: 1px solid var(--border); text-align: center; }
+    .trainer-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 32px; }
+    .trainer-full { display: flex; gap: 32px; background: var(--card); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; transition: border-color .2s; }
+    .trainer-full:hover { border-color: rgba(232,255,0,.3); }
+    .trainer-full .trainer-photo { width: 220px; flex-shrink: 0; background: var(--dark); display: flex; align-items: center; justify-content: center; font-size: 100px; }
+    .trainer-full .trainer-info { padding: 32px 24px; flex: 1; }
+    .trainer-full .trainer-name { font-family: var(--font-head); font-size: 32px; margin-bottom: 4px; }
+    .trainer-full .trainer-spec { font-family: var(--font-mono); font-size: 12px; color: var(--accent); letter-spacing: 1px; margin-bottom: 16px; }
+    .trainer-full .trainer-bio  { font-size: 14px; color: var(--muted); line-height: 1.7; margin-bottom: 20px; }
+    .cert-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+    .cert-tag { font-family: var(--font-mono); font-size: 10px; padding: 4px 10px; border: 1px solid var(--border); color: var(--muted); background: var(--dark); }
+    .trainer-stats { display: flex; gap: 24px; margin-bottom: 20px; }
+    .t-stat { text-align: center; }
+    .t-stat .num { font-family: var(--font-head); font-size: 28px; color: var(--accent); }
+    .t-stat .lbl { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+    .clases-trainer { display: flex; flex-direction: column; gap: 6px; }
+    .clase-mini { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+    .clase-mini:last-child { border-bottom: none; }
+    .clase-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    @media(max-width:900px){
+      .trainer-grid { grid-template-columns: 1fr; }
+      .trainer-full { flex-direction: column; }
+      .trainer-full .trainer-photo { width: 100%; height: 200px; }
+    }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>renderNavbar('entrenadores');</script>
+
+<div class="page-hero">
+  <div class="container">
+    <span class="section-label">Expertos certificados</span>
+    <h1>NUESTROS <em style="color:var(--accent)">ENTRENADORES</em></h1>
+    <p style="font-size:17px;max-width:500px;margin:12px auto 0">Cada entrenador es seleccionado por su experiencia, certificaciones y pasión por transformar vidas.</p>
+  </div>
+</div>
+
+<section class="section" style="padding-top:64px">
+  <div class="container">
+    <div id="entrenadoresGrid" class="trainer-grid">
+      <div style="text-align:center;padding:60px;grid-column:1/-1"><span class="spinner" style="margin:0 auto;width:40px;height:40px;border-width:3px"></span></div>
+    </div>
+
+    <!-- CTA unirse -->
+    <div class="card" style="margin-top:80px;text-align:center;padding:60px;background:rgba(232,255,0,.04);border-color:rgba(232,255,0,.2)">
+      <span class="section-label">¿Quieres entrenamiento personalizado?</span>
+      <h2>ENTRENA CON UN <em style="color:var(--accent)">EXPERTO</em></h2>
+      <p style="max-width:480px;margin:12px auto 32px;font-size:16px">El plan Élite incluye sesiones de entrenamiento personalizado con tu entrenador de preferencia.</p>
+      <a href="registro.html?plan=3" class="btn btn-primary btn-lg">VER PLAN ÉLITE</a>
+    </div>
+  </div>
+</section>
+
+<script>
+renderFooter();
+
+const EMOJIS = { 'CrossFit & Funcional':'🏋️', 'Yoga & Pilates':'🧘', 'Musculación & Hipertrofia':'💪', 'Zumba & Aeróbicos':'💃' };
+
+async function loadEntrenadores() {
+  try {
+    const [entrenadores, clases] = await Promise.all([API.entrenadores.getAll(), API.clases.getAll()]);
+    const grid = document.getElementById('entrenadoresGrid');
+
+    grid.innerHTML = entrenadores.map(e => {
+      const clasesE = clases.filter(c => c.entrenador && c.entrenador.includes(e.nombres));
+      const emoji   = EMOJIS[e.especialidad] || '🏅';
+      const certs   = (e.certificaciones || '').split(',').map(c => c.trim()).filter(Boolean);
+      const stars   = Math.round(e.calificacion || 5);
+
+      return `
+      <div class="trainer-full">
+        <div class="trainer-photo" style="background:linear-gradient(135deg,var(--dark),#1e1e1e)">${emoji}</div>
+        <div class="trainer-info">
+          <div class="trainer-name">${e.nombres} ${e.apellidos}</div>
+          <div class="trainer-spec">${e.especialidad}</div>
+
+          <div class="trainer-stats">
+            <div class="t-stat">
+              <div class="num">${e.años_experiencia || 5}+</div>
+              <div class="lbl">AÑOS EXP.</div>
+            </div>
+            <div class="t-stat">
+              <div class="num">${'⭐'.repeat(stars)}</div>
+              <div class="lbl">${e.calificacion}/5.0</div>
+            </div>
+            <div class="t-stat">
+              <div class="num">${clasesE.length}</div>
+              <div class="lbl">CLASES/SEM.</div>
+            </div>
+          </div>
+
+          <p class="trainer-bio">${e.bio || ''}</p>
+
+          <div class="cert-list">
+            ${certs.map(c => `<span class="cert-tag">✓ ${c}</span>`).join('')}
+          </div>
+
+          ${clasesE.length ? `
+          <div style="margin-bottom:16px">
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:8px">CLASES QUE IMPARTE</div>
+            <div class="clases-trainer">
+              ${clasesE.slice(0,4).map(cl => `
+                <div class="clase-mini">
+                  <div class="clase-dot" style="background:${cl.color||'#e8ff00'}"></div>
+                  <span>${cl.nombre}</span>
+                  <span style="margin-left:auto;font-family:var(--font-mono);font-size:10px">${DIAS[cl.dia_semana]} ${timeStr(cl.hora_inicio)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>` : ''}
+
+          <a href="clases.html" class="btn btn-secondary btn-sm">VER HORARIO</a>
+        </div>
+      </div>`;
+    }).join('');
+
+  } catch(e) {
+    document.getElementById('entrenadoresGrid').innerHTML =
+      '<div class="alert alert-error" style="grid-column:1/-1">Error al cargar entrenadores.</div>';
+  }
+}
+
+loadEntrenadores();
+</script>
+</body>
+</html>

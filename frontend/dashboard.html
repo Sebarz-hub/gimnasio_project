@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mi Cuenta — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    body { display:flex; flex-direction:column; min-height:100vh; }
+    .dash-wrap { flex:1; padding:calc(var(--nav-h)+40px) 0 60px; }
+    .dash-grid { display:grid; grid-template-columns:260px 1fr; gap:32px; align-items:start; }
+    /* Sidebar */
+    .dash-sidebar { background:var(--card); border:1px solid var(--border); border-radius:4px; overflow:hidden; position:sticky; top:calc(var(--nav-h)+24px); }
+    .dash-user { padding:28px; text-align:center; border-bottom:1px solid var(--border); background:rgba(232,255,0,.04); }
+    .dash-avatar { width:72px; height:72px; border-radius:50%; background:var(--dark); border:3px solid var(--accent); display:flex; align-items:center; justify-content:center; font-size:32px; margin:0 auto 12px; }
+    .dash-user-name { font-family:var(--font-head); font-size:22px; }
+    .dash-user-plan { font-family:var(--font-mono); font-size:11px; color:var(--accent); letter-spacing:1px; margin-top:4px; }
+    .dash-nav a { display:flex; align-items:center; gap:12px; padding:14px 24px; font-size:14px; color:var(--muted); border-bottom:1px solid rgba(255,255,255,.04); transition:all .2s; }
+    .dash-nav a:hover, .dash-nav a.active { background:rgba(232,255,0,.06); color:var(--accent); }
+    .dash-nav a .icon { font-size:18px; width:24px; text-align:center; }
+    /* Membresía card */
+    .membresia-card { background:linear-gradient(135deg, rgba(232,255,0,.08), rgba(255,77,0,.06)); border:1px solid rgba(232,255,0,.25); padding:28px; border-radius:4px; margin-bottom:24px; }
+    .membresia-dias { font-family:var(--font-head); font-size:64px; color:var(--accent); line-height:1; }
+    /* Progress bar */
+    .progress-wrap { background:var(--dark); border-radius:2px; height:6px; margin:12px 0; }
+    .progress-fill { height:100%; border-radius:2px; background:linear-gradient(to right, var(--accent), #aaff00); transition:width .8s ease; }
+    /* Tab content */
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+    /* Class list item */
+    .clase-item { background:var(--card); border:1px solid var(--border); padding:16px 20px; display:flex; align-items:center; gap:16px; margin-bottom:8px; border-radius:4px; }
+    .clase-item .dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+    .clase-date { font-family:var(--font-mono); font-size:12px; color:var(--muted); min-width:80px; }
+    .clase-info { flex:1; }
+    .clase-name { font-weight:600; color:var(--white); font-size:15px; }
+    .clase-hora  { font-size:12px; color:var(--muted); }
+    @media(max-width:800px){ .dash-grid { grid-template-columns:1fr; } .dash-sidebar { position:static; } }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+  if (!requireAuth()) throw 0;
+  renderNavbar('dashboard');
+</script>
+
+<div class="dash-wrap">
+  <div class="container">
+    <div class="dash-grid">
+
+      <!-- SIDEBAR -->
+      <div class="dash-sidebar">
+        <div class="dash-user">
+          <div class="dash-avatar">👤</div>
+          <div class="dash-user-name" id="sbName">Cargando...</div>
+          <div class="dash-user-plan" id="sbPlan">Sin membresía</div>
+          <div style="margin-top:12px">
+            <span class="status-pill" id="sbEstado" style="font-size:10px">—</span>
+          </div>
+        </div>
+        <nav class="dash-nav">
+          <a href="#" class="active" onclick="showTab('resumen',this)">  <span class="icon">🏠</span> Resumen</a>
+          <a href="#" onclick="showTab('membresia',this)">               <span class="icon">🏋️</span> Mi Membresía</a>
+          <a href="#" onclick="showTab('clases',this)">                  <span class="icon">📅</span> Mis Clases</a>
+          <a href="#" onclick="showTab('asistencia',this)">              <span class="icon">📊</span> Asistencia</a>
+          <a href="#" onclick="showTab('pagos',this)">                   <span class="icon">💳</span> Mis Pagos</a>
+          <a href="#" onclick="showTab('perfil',this)">                  <span class="icon">⚙️</span> Perfil</a>
+        </nav>
+      </div>
+
+      <!-- MAIN -->
+      <div>
+        <!-- TAB: RESUMEN -->
+        <div class="tab-panel active" id="tab-resumen">
+          <h2 style="margin-bottom:24px">BIENVENIDO, <em id="welcomeName" style="color:var(--accent)">—</em></h2>
+
+          <div class="membresia-card" id="membresiaCard">
+            <span class="section-label">Tu Membresía</span>
+            <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+              <div>
+                <div class="membresia-dias" id="diasRestantes">—</div>
+                <div style="font-size:14px;color:var(--muted)">días restantes</div>
+              </div>
+              <div style="flex:1;min-width:200px">
+                <div style="font-family:var(--font-head);font-size:24px" id="planNombre">—</div>
+                <div class="progress-wrap"><div class="progress-fill" id="progFill" style="width:0%"></div></div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:var(--font-mono)">
+                  <span id="progInicio">—</span><span id="progFin">—</span>
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap" id="membresiaActions"></div>
+          </div>
+
+          <div class="grid-3" id="statsGrid" style="margin-bottom:24px">
+            <div class="stat-card"><div class="stat-num" id="stClasesTotales">—</div><div class="stat-label">Clases reservadas</div></div>
+            <div class="stat-card"><div class="stat-num" id="stAsistencias">—</div><div class="stat-label">Asistencias al gym</div></div>
+            <div class="stat-card"><div class="stat-num" id="stDiasActivo">—</div><div class="stat-label">Días activo</div></div>
+          </div>
+
+          <div id="proximasClasesWrap">
+            <h3 style="margin-bottom:16px">PRÓXIMAS CLASES</h3>
+            <div id="proximasClases"><span class="spinner" style="display:block;margin:0 auto;width:28px;height:28px"></span></div>
+          </div>
+        </div>
+
+        <!-- TAB: MEMBRESÍA -->
+        <div class="tab-panel" id="tab-membresia">
+          <h2 style="margin-bottom:24px">MI <em style="color:var(--accent)">MEMBRESÍA</em></h2>
+          <div id="membresiaDetail"><span class="spinner" style="display:block;margin:0 auto;width:28px;height:28px"></span></div>
+        </div>
+
+        <!-- TAB: CLASES -->
+        <div class="tab-panel" id="tab-clases">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px">
+            <h2>MIS <em style="color:var(--accent)">CLASES</em></h2>
+            <a href="clases.html" class="btn btn-primary btn-sm">+ RESERVAR CLASE</a>
+          </div>
+          <div id="misClasesList"><span class="spinner" style="display:block;margin:0 auto;width:28px;height:28px"></span></div>
+        </div>
+
+        <!-- TAB: ASISTENCIA -->
+        <div class="tab-panel" id="tab-asistencia">
+          <h2 style="margin-bottom:24px">HISTORIAL DE <em style="color:var(--accent)">ASISTENCIA</em></h2>
+          <div id="asistenciaList"><span class="spinner" style="display:block;margin:0 auto;width:28px;height:28px"></span></div>
+        </div>
+
+        <!-- TAB: PAGOS -->
+        <div class="tab-panel" id="tab-pagos">
+          <h2 style="margin-bottom:24px">MIS <em style="color:var(--accent)">PAGOS</em></h2>
+          <div class="table-wrap" id="pagosTable"><span class="spinner" style="display:block;margin:0 auto;width:28px;height:28px"></span></div>
+        </div>
+
+        <!-- TAB: PERFIL -->
+        <div class="tab-panel" id="tab-perfil">
+          <h2 style="margin-bottom:24px">MI <em style="color:var(--accent)">PERFIL</em></h2>
+          <div class="card" id="perfilForm">
+            <div id="perfilAlert"></div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Nombres</label><input type="text" id="pNombres" class="form-input"/></div>
+              <div class="form-group"><label class="form-label">Apellidos</label><input type="text" id="pApellidos" class="form-input"/></div>
+            </div>
+            <div class="form-group"><label class="form-label">Email (no editable)</label><input type="email" id="pEmail" class="form-input" disabled/></div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Teléfono</label><input type="tel" id="pTelefono" class="form-input"/></div>
+              <div class="form-group"><label class="form-label">Género</label>
+                <select id="pGenero" class="form-select">
+                  <option value="">Prefiero no decir</option>
+                  <option value="M">Masculino</option>
+                  <option value="F">Femenino</option>
+                  <option value="O">Otro</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-primary" id="btnGuardar" onclick="guardarPerfil()">GUARDAR CAMBIOS</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+renderFooter();
+let perfilData = null;
+
+// ── Cargar datos ──────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    perfilData = await API.cliente.getPerfil();
+
+    // Sidebar
+    document.getElementById('sbName').textContent   = `${perfilData.nombres} ${perfilData.apellidos}`;
+    document.getElementById('welcomeName').textContent = perfilData.nombres;
+    document.getElementById('sbPlan').textContent   = perfilData.plan || 'Sin plan activo';
+    const estadoEl = document.getElementById('sbEstado');
+    estadoEl.textContent = perfilData.estado_membresia || 'Sin membresía';
+    estadoEl.className   = 'status-pill ' + (perfilData.estado_membresia || '').toLowerCase();
+
+    // Membresía card
+    if (perfilData.id_membresia) {
+      const dias  = perfilData.dias_restantes || 0;
+      const total = Math.round((new Date(perfilData.fecha_fin) - new Date(perfilData.fecha_inicio)) / 86400000);
+      const pct   = Math.max(0, Math.min(100, Math.round((total - dias) / total * 100)));
+
+      document.getElementById('diasRestantes').textContent = dias;
+      document.getElementById('planNombre').textContent    = perfilData.plan;
+      document.getElementById('progFill').style.width      = pct + '%';
+      document.getElementById('progInicio').textContent    = formatDate(perfilData.fecha_inicio);
+      document.getElementById('progFin').textContent       = formatDate(perfilData.fecha_fin);
+
+      document.getElementById('membresiaActions').innerHTML = `
+        <a href="planes.html" class="btn btn-primary btn-sm">RENOVAR PLAN</a>
+        <a href="planes.html" class="btn btn-secondary btn-sm">CAMBIAR PLAN</a>`;
+    } else {
+      document.getElementById('membresiaCard').innerHTML = `
+        <span class="section-label">Tu Membresía</span>
+        <p style="font-size:16px;margin:16px 0">No tienes una membresía activa.</p>
+        <a href="planes.html" class="btn btn-primary">VER PLANES</a>`;
+    }
+
+    // Perfil form
+    document.getElementById('pNombres').value   = perfilData.nombres || '';
+    document.getElementById('pApellidos').value = perfilData.apellidos || '';
+    document.getElementById('pEmail').value     = perfilData.email || '';
+    document.getElementById('pTelefono').value  = perfilData.telefono || '';
+    document.getElementById('pGenero').value    = perfilData.genero || '';
+
+    // Stats básicos
+    document.getElementById('stDiasActivo').textContent = perfilData.id_membresia
+      ? Math.round((new Date() - new Date(perfilData.fecha_inicio)) / 86400000) : 0;
+
+    // Cargar clases y asistencia en paralelo
+    const [clases, asistencia, pagos] = await Promise.all([
+      API.cliente.getMisClases().catch(() => []),
+      API.cliente.getAsistencia().catch(() => []),
+      API.pagos.getHistorial().catch(() => []),
+    ]);
+
+    document.getElementById('stClasesTotales').textContent = clases.length;
+    document.getElementById('stAsistencias').textContent   = asistencia.length;
+
+    // Próximas clases (tab resumen)
+    renderProximasClases(clases);
+    // Tabs
+    renderClasesTab(clases);
+    renderAsistenciaTab(asistencia);
+    renderPagosTab(pagos);
+    renderMembresiaDetail(perfilData);
+
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+function renderProximasClases(clases) {
+  const proximas = clases
+    .filter(c => new Date(c.fecha_clase) >= new Date() && c.estado === 'CONFIRMADA')
+    .slice(0,4);
+  const el = document.getElementById('proximasClases');
+  if (!proximas.length) {
+    el.innerHTML = `<div class="card" style="text-align:center;padding:32px"><p>No tienes clases próximas.</p><a href="clases.html" class="btn btn-primary btn-sm" style="margin-top:12px">RESERVAR AHORA</a></div>`;
+    return;
+  }
+  el.innerHTML = proximas.map(c => `
+    <div class="clase-item">
+      <div class="dot" style="background:var(--accent)"></div>
+      <div class="clase-date">${formatDate(c.fecha_clase)}</div>
+      <div class="clase-info">
+        <div class="clase-name">${c.clase}</div>
+        <div class="clase-hora">${c.hora_inicio ? timeStr(c.hora_inicio) : ''} · ${c.entrenador || ''}</div>
+      </div>
+      <span class="status-pill confirmada" style="font-size:10px">Confirmada</span>
+    </div>`).join('');
+}
+
+function renderClasesTab(clases) {
+  const el = document.getElementById('misClasesList');
+  if (!clases.length) {
+    el.innerHTML = `<div class="card" style="text-align:center;padding:40px"><p>No tienes clases reservadas.</p></div>`;
+    return;
+  }
+  el.innerHTML = clases.map(c => `
+    <div class="clase-item">
+      <div class="dot" style="background:${c.estado==='CONFIRMADA'?'var(--success)':'var(--muted2)'}"></div>
+      <div class="clase-date">${formatDate(c.fecha_clase)}</div>
+      <div class="clase-info">
+        <div class="clase-name">${c.clase}</div>
+        <div class="clase-hora">${c.hora_inicio ? timeStr(c.hora_inicio) : ''} · ${c.entrenador || ''} · ${c.duracion_min || 60} min</div>
+      </div>
+      <span class="status-pill ${(c.estado||'').toLowerCase()}" style="font-size:10px">${c.estado}</span>
+      ${c.estado==='CONFIRMADA' && new Date(c.fecha_clase) > new Date()
+        ? `<button class="btn btn-danger btn-sm" onclick="cancelarClase(${c.id_reserva},this)">Cancelar</button>`
+        : ''}
+    </div>`).join('');
+}
+
+function renderAsistenciaTab(asistencia) {
+  const el = document.getElementById('asistenciaList');
+  if (!asistencia.length) {
+    el.innerHTML = '<div class="card" style="text-align:center;padding:40px"><p>Sin registros de asistencia aún.</p></div>';
+    return;
+  }
+  el.innerHTML = `
+    <table><thead><tr>
+      <th>Entrada</th><th>Salida</th><th>Duración</th><th>Método</th>
+    </tr></thead><tbody>
+    ${asistencia.map(a => {
+      const dur = a.fecha_salida
+        ? Math.round((new Date(a.fecha_salida)-new Date(a.fecha_entrada))/60000) + ' min'
+        : 'Activo';
+      return `<tr>
+        <td>${formatDateTime(a.fecha_entrada)}</td>
+        <td>${a.fecha_salida ? formatDateTime(a.fecha_salida) : '<span style="color:var(--success)">En gym</span>'}</td>
+        <td>${dur}</td>
+        <td>${a.metodo_registro}</td>
+      </tr>`;
+    }).join('')}
+    </tbody></table>`;
+}
+
+function renderPagosTab(pagos) {
+  const el = document.getElementById('pagosTable');
+  if (!pagos.length) {
+    el.innerHTML = '<div class="card" style="text-align:center;padding:40px"><p>Sin historial de pagos.</p></div>';
+    return;
+  }
+  el.innerHTML = `
+    <table><thead><tr>
+      <th>Referencia</th><th>Plan</th><th>Método</th><th>Monto</th><th>Estado</th><th>Fecha</th>
+    </tr></thead><tbody>
+    ${pagos.map(p => `<tr>
+      <td style="font-family:var(--font-mono);font-size:11px">${p.referencia_pago}</td>
+      <td>${p.plan}</td>
+      <td>${p.metodo_pago}</td>
+      <td style="color:var(--accent)">${formatCOP(p.monto)}</td>
+      <td><span class="status-pill ${(p.estado_pago||'').toLowerCase()}">${p.estado_pago}</span></td>
+      <td>${formatDate(p.fecha_pago)}</td>
+    </tr>`).join('')}
+    </tbody></table>`;
+}
+
+function renderMembresiaDetail(d) {
+  const el = document.getElementById('membresiaDetail');
+  if (!d.id_membresia) {
+    el.innerHTML = `<div class="card" style="text-align:center;padding:40px">
+      <p>No tienes membresía activa.</p>
+      <a href="planes.html" class="btn btn-primary" style="margin-top:16px">VER PLANES</a>
+    </div>`;
+    return;
+  }
+  el.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px">
+        <div>
+          <div style="font-family:var(--font-head);font-size:28px">${d.plan}</div>
+          <span class="status-pill ${(d.estado_membresia||'').toLowerCase()}">${d.estado_membresia}</span>
+        </div>
+        <a href="planes.html" class="btn btn-primary">RENOVAR</a>
+      </div>
+      <div class="detail-row" style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:14px">
+        <span style="color:var(--muted)">Inicio</span><span>${formatDate(d.fecha_inicio)}</span>
+      </div>
+      <div class="detail-row" style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:14px">
+        <span style="color:var(--muted)">Vencimiento</span><span>${formatDate(d.fecha_fin)}</span>
+      </div>
+      <div class="detail-row" style="display:flex;justify-content:space-between;padding:10px 0;font-size:14px">
+        <span style="color:var(--muted)">Días restantes</span>
+        <span style="color:var(--accent);font-family:var(--font-head);font-size:20px">${d.dias_restantes}</span>
+      </div>
+    </div>`;
+}
+
+async function cancelarClase(id, btn) {
+  if (!confirm('¿Cancelar esta reserva?')) return;
+  showLoader(btn, '...');
+  try {
+    await API.clases.cancelar(id);
+    toast('Reserva cancelada.', 'success');
+    loadDashboard();
+  } catch(e) {
+    toast(e.message, 'error');
+    hideLoader(btn);
+  }
+}
+
+async function guardarPerfil() {
+  const btn = document.getElementById('btnGuardar');
+  showLoader(btn, 'Guardando...');
+  try {
+    await API.cliente.updatePerfil({
+      nombres:   document.getElementById('pNombres').value,
+      apellidos: document.getElementById('pApellidos').value,
+      telefono:  document.getElementById('pTelefono').value,
+      genero:    document.getElementById('pGenero').value,
+    });
+    document.getElementById('perfilAlert').innerHTML =
+      '<div class="alert alert-success">Perfil actualizado correctamente.</div>';
+    setTimeout(() => { document.getElementById('perfilAlert').innerHTML = ''; }, 3000);
+  } catch(e) {
+    document.getElementById('perfilAlert').innerHTML =
+      `<div class="alert alert-error">${e.message}</div>`;
+  } finally {
+    hideLoader(btn);
+  }
+}
+
+function showTab(name, link) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.dash-nav a').forEach(a => a.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (link) link.classList.add('active');
+
+  // Hash para URL
+  if (name !== 'resumen') window.location.hash = name;
+}
+
+// Auto-tab desde hash o query
+const hash = window.location.hash.replace('#','');
+if (hash) {
+  const link = document.querySelector(`.dash-nav a[onclick*="${hash}"]`);
+  if (link) showTab(hash, link);
+}
+
+loadDashboard();
+</script>
+</body>
+</html>

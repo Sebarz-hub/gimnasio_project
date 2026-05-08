@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Crear Cuenta — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    body { display: flex; flex-direction: column; min-height: 100vh; }
+    .reg-wrap {
+      flex: 1; padding: calc(var(--nav-h) + 48px) 24px 48px;
+      display: flex; align-items: flex-start; justify-content: center;
+      background: radial-gradient(ellipse at 80% 20%, rgba(232,255,0,.04) 0%, transparent 60%);
+    }
+    .reg-card { background: var(--card); border: 1px solid var(--border); max-width: 560px; width: 100%; padding: 48px; }
+    /* Steps */
+    .steps { display: flex; align-items: center; gap: 0; margin-bottom: 40px; }
+    .step { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; }
+    .step-circle { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 13px; color: var(--muted); transition: all .3s; }
+    .step.active .step-circle { border-color: var(--accent); color: var(--accent); background: rgba(232,255,0,.08); }
+    .step.done .step-circle { border-color: var(--success); background: var(--success); color: var(--black); }
+    .step-label { font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: 1px; text-align: center; }
+    .step.active .step-label { color: var(--accent); }
+    .step-line { flex: 1; height: 1px; background: var(--border); margin-bottom: 22px; }
+    .step-line.done { background: var(--success); }
+    /* Plan cards mini */
+    .plan-select-grid { display: flex; flex-direction: column; gap: 10px; }
+    .plan-select-card { background: var(--dark); border: 1.5px solid var(--border); padding: 16px 20px; cursor: pointer; display: flex; align-items: center; gap: 16px; border-radius: 4px; transition: all .2s; }
+    .plan-select-card:hover, .plan-select-card.selected { border-color: var(--accent); background: rgba(232,255,0,.04); }
+    .plan-select-card .radio { width: 18px; height: 18px; border: 2px solid var(--border); border-radius: 50%; flex-shrink: 0; transition: all .2s; position: relative; }
+    .plan-select-card.selected .radio { border-color: var(--accent); }
+    .plan-select-card.selected .radio::after { content:''; position:absolute; top:50%;left:50%; transform:translate(-50%,-50%); width:8px;height:8px; background:var(--accent); border-radius:50%; }
+    .plan-name { font-family: var(--font-head); font-size: 20px; color: var(--white); }
+    .plan-price-mini { font-family: var(--font-mono); font-size: 14px; color: var(--accent); margin-left: auto; }
+    /* Success */
+    .success-wrap { text-align: center; padding: 20px 0; }
+    .success-icon { font-size: 72px; margin-bottom: 24px; }
+    /* Password strength */
+    .strength-bar { height: 3px; border-radius: 2px; margin-top: 8px; background: var(--border); overflow: hidden; }
+    .strength-fill { height: 100%; border-radius: 2px; transition: all .3s; width: 0; }
+    .strength-text { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+  if (Auth.isLoggedIn()) window.location.href = 'dashboard.html';
+  renderNavbar('');
+</script>
+
+<div class="reg-wrap">
+  <div class="reg-card">
+    <div style="text-align:center;margin-bottom:32px">
+      <div style="font-family:var(--font-head);font-size:28px">FIT<span style="color:var(--accent)">PRO</span> GYM</div>
+      <h2 style="font-size:26px;margin-top:8px">CREAR CUENTA</h2>
+    </div>
+
+    <!-- Steps indicator -->
+    <div class="steps" id="stepsEl">
+      <div class="step active" id="s1"><div class="step-circle">1</div><div class="step-label">DATOS</div></div>
+      <div class="step-line" id="l1"></div>
+      <div class="step" id="s2"><div class="step-circle">2</div><div class="step-label">PLAN</div></div>
+      <div class="step-line" id="l2"></div>
+      <div class="step" id="s3"><div class="step-circle">3</div><div class="step-label">LISTO</div></div>
+    </div>
+
+    <div id="alertZone"></div>
+
+    <!-- PASO 1: Datos personales -->
+    <div id="step1">
+      <form id="step1Form" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Nombres *</label>
+            <input type="text" id="nombres" class="form-input" placeholder="Tu nombre" required/>
+            <div class="form-error hidden" id="nombresErr"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Apellidos *</label>
+            <input type="text" id="apellidos" class="form-input" placeholder="Tus apellidos" required/>
+            <div class="form-error hidden" id="apellidosErr"></div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email *</label>
+          <input type="email" id="email" class="form-input" placeholder="tucorreo@email.com" required/>
+          <div class="form-error hidden" id="emailErr"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Teléfono</label>
+            <input type="tel" id="telefono" class="form-input" placeholder="+57 300 000 0000"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Documento</label>
+            <input type="text" id="documento" class="form-input" placeholder="Número de CC"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contraseña *</label>
+          <div style="position:relative">
+            <input type="password" id="contrasena" class="form-input" placeholder="Mínimo 8 caracteres" required oninput="checkStrength(this.value)"/>
+            <button type="button" onclick="toggleVis('contrasena',this)" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">👁</button>
+          </div>
+          <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+          <div class="strength-text" id="strengthText"></div>
+          <div class="form-error hidden" id="passErr"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirmar contraseña *</label>
+          <input type="password" id="contrasena2" class="form-input" placeholder="Repite tu contraseña" required/>
+          <div class="form-error hidden" id="pass2Err"></div>
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:24px;margin-top:4px">
+          <input type="checkbox" id="terminos" style="width:16px;height:16px;margin-top:3px;accent-color:var(--accent);flex-shrink:0"/>
+          <label for="terminos" style="font-size:13px;color:var(--muted);cursor:pointer">
+            Acepto los <a href="#" style="color:var(--accent)">Términos de Servicio</a> y la
+            <a href="#" style="color:var(--accent)">Política de Privacidad y Tratamiento de Datos</a> (Ley 1581)
+          </label>
+        </div>
+        <div class="form-error hidden" id="terminosErr"></div>
+        <button type="submit" class="btn btn-primary btn-full" id="btnStep1">CONTINUAR →</button>
+      </form>
+      <div class="divider" style="margin:20px 0"><span>¿Ya tienes cuenta?</span></div>
+      <a href="login.html" class="btn btn-secondary btn-full">INICIAR SESIÓN</a>
+    </div>
+
+    <!-- PASO 2: Elegir plan -->
+    <div id="step2" class="hidden">
+      <p style="margin-bottom:24px;font-size:14px">Elige un plan para comenzar. Puedes cambiar o cancelar en cualquier momento.</p>
+      <div class="plan-select-grid" id="planSelectGrid">
+        <div style="text-align:center;padding:24px"><span class="spinner" style="margin:0 auto"></span></div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:28px">
+        <button class="btn btn-secondary" onclick="goStep(1)">← Atrás</button>
+        <button class="btn btn-primary" style="flex:1" id="btnStep2" onclick="completarRegistro()">REGISTRARME 🎉</button>
+      </div>
+      <p style="text-align:center;font-size:12px;color:var(--muted);margin-top:12px">Puedes saltar este paso y elegir un plan después</p>
+      <button onclick="completarRegistroSinPlan()" class="btn btn-secondary btn-full" style="margin-top:8px">CONTINUAR SIN PLAN</button>
+    </div>
+
+    <!-- PASO 3: Éxito -->
+    <div id="step3" class="hidden success-wrap">
+      <div class="success-icon">🎉</div>
+      <h2 style="color:var(--accent)">¡CUENTA CREADA!</h2>
+      <p style="font-size:16px;margin:16px 0 8px">Bienvenido a FitPro Gym</p>
+      <p style="font-size:14px">Revisa tu email para verificar tu cuenta. Hemos enviado un enlace de confirmación.</p>
+      <div id="redirectMsg" style="margin-top:32px">
+        <div id="planRedirectInfo"></div>
+        <a href="dashboard.html" class="btn btn-primary btn-lg" style="margin-top:20px">IR A MI CUENTA →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let planesData   = [];
+let planSelected = null;
+let userCreatedId = null;
+
+const params = new URLSearchParams(window.location.search);
+if (params.get('plan')) planSelected = parseInt(params.get('plan'));
+
+// ── Step 1 ────────────────────────────────────────────────────
+document.getElementById('step1Form').addEventListener('submit', async(e) => {
+  e.preventDefault();
+  clearErrors();
+
+  const nombres    = document.getElementById('nombres').value.trim();
+  const apellidos  = document.getElementById('apellidos').value.trim();
+  const email      = document.getElementById('email').value.trim();
+  const contrasena = document.getElementById('contrasena').value;
+  const conf       = document.getElementById('contrasena2').value;
+  const terminos   = document.getElementById('terminos').checked;
+  let valid = true;
+
+  if (!nombres)   { showErr('nombresErr',   'El nombre es requerido');   valid=false; }
+  if (!apellidos) { showErr('apellidosErr', 'Los apellidos son requeridos'); valid=false; }
+  if (!email || !/\S+@\S+\.\S+/.test(email)) { showErr('emailErr', 'Email inválido'); valid=false; }
+  if (!contrasena || contrasena.length < 8) { showErr('passErr', 'Mínimo 8 caracteres'); valid=false; }
+  if (contrasena !== conf) { showErr('pass2Err', 'Las contraseñas no coinciden'); valid=false; }
+  if (!terminos) { showErr('terminosErr', 'Debes aceptar los términos'); valid=false; }
+  if (!valid) return;
+
+  // Guardar datos temporalmente y avanzar
+  window._regData = { nombres, apellidos, email, contrasena,
+    telefono: document.getElementById('telefono').value,
+    documento: document.getElementById('documento').value };
+  goStep(2);
+  loadPlanes();
+});
+
+// ── Load planes ───────────────────────────────────────────────
+async function loadPlanes() {
+  try {
+    planesData = await API.planes.getAll();
+    const grid = document.getElementById('planSelectGrid');
+    grid.innerHTML = planesData.map(p => `
+      <div class="plan-select-card ${planSelected===p.id_plan?'selected':''}"
+           onclick="selectPlan(${p.id_plan},this)">
+        <div class="radio"></div>
+        <div>
+          <div class="plan-name">${p.nombre}</div>
+          <div style="font-size:12px;color:var(--muted)">${p.descripcion?.substring(0,60)}...</div>
+        </div>
+        <div class="plan-price-mini">${formatCOP(p.precio_mensual)}<span style="font-size:10px;color:var(--muted)">/mes</span></div>
+      </div>
+    `).join('');
+  } catch { }
+}
+
+function selectPlan(id, el) {
+  planSelected = id;
+  document.querySelectorAll('.plan-select-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+// ── Completar registro ────────────────────────────────────────
+async function completarRegistro() {
+  const btn = document.getElementById('btnStep2');
+  showLoader(btn, 'Creando cuenta...');
+  try {
+    const data = await API.auth.register(window._regData);
+    userCreatedId = data.id_cliente;
+    Auth.setSession(null, null); // limpio, irá a login después
+    goStep(3);
+
+    if (planSelected) {
+      document.getElementById('planRedirectInfo').innerHTML = `
+        <div class="alert alert-success">
+          ¡Cuenta creada! Ahora puedes pagar tu plan seleccionado.
+        </div>`;
+      document.querySelector('#redirectMsg a').href = `checkout.html?plan=${planSelected}`;
+      document.querySelector('#redirectMsg a').textContent = 'PAGAR MI MEMBRESÍA →';
+    }
+  } catch(err) {
+    showAlert(err.message || 'Error al crear la cuenta', 'error');
+    goStep(1);
+  } finally {
+    hideLoader(btn);
+  }
+}
+
+async function completarRegistroSinPlan() {
+  planSelected = null;
+  await completarRegistro();
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+function goStep(n) {
+  [1,2,3].forEach(i => {
+    document.getElementById(`step${i}`).classList.toggle('hidden', i!==n);
+    document.getElementById(`s${i}`).className = 'step' + (i<n?' done':i===n?' active':'');
+    if (i < 3) document.getElementById(`l${i}`).className = 'step-line' + (i<n?' done':'');
+  });
+}
+
+function toggleVis(id, btn) {
+  const el = document.getElementById(id);
+  el.type  = el.type === 'password' ? 'text' : 'password';
+}
+
+function checkStrength(val) {
+  const fill = document.getElementById('strengthFill');
+  const text = document.getElementById('strengthText');
+  let score = 0;
+  if (val.length >= 8) score++;
+  if (/[A-Z]/.test(val)) score++;
+  if (/[0-9]/.test(val)) score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+  const levels = [
+    { pct:'0%', color:'transparent', label:'' },
+    { pct:'25%', color:'var(--error)',   label:'Muy débil' },
+    { pct:'50%', color:'var(--warning)', label:'Débil' },
+    { pct:'75%', color:'#88cc00',        label:'Buena' },
+    { pct:'100%',color:'var(--success)', label:'Muy segura ✓' },
+  ];
+  fill.style.width      = levels[score].pct;
+  fill.style.background = levels[score].color;
+  text.textContent      = levels[score].label;
+}
+
+function showErr(id, msg) {
+  const el = document.getElementById(id);
+  if (el) { el.textContent = msg; el.classList.remove('hidden'); }
+}
+function clearErrors() {
+  document.querySelectorAll('.form-error').forEach(e => e.classList.add('hidden'));
+  document.getElementById('alertZone').innerHTML = '';
+}
+function showAlert(msg, type) {
+  document.getElementById('alertZone').innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+}
+</script>
+</body>
+</html>

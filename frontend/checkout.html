@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Pagar Membresía — FitPro Gym</title>
+  <link rel="stylesheet" href="css/styles.css"/>
+  <style>
+    body { display: flex; flex-direction: column; min-height: 100vh; }
+    .checkout-wrap { flex:1; padding: calc(var(--nav-h)+48px) 24px 48px; background: radial-gradient(ellipse at 70% 30%, rgba(232,255,0,.04), transparent 60%); }
+    .checkout-grid { display: grid; grid-template-columns: 1fr 380px; gap: 32px; max-width: 1000px; margin: 0 auto; }
+    .order-summary { background: var(--card); border: 1px solid var(--border); padding: 32px; border-radius: 4px; position: sticky; top: calc(var(--nav-h) + 24px); }
+    .summary-plan { background: rgba(232,255,0,.06); border: 1px solid rgba(232,255,0,.2); padding: 20px; margin-bottom: 20px; }
+    .summary-plan-name { font-family: var(--font-head); font-size: 26px; }
+    .summary-row { display: flex; justify-content: space-between; font-size: 14px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+    .summary-row:last-child { border: none; }
+    .summary-total { font-family: var(--font-head); font-size: 24px; color: var(--accent); }
+    .security-badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; justify-content: center; }
+    .sec-badge { font-size: 10px; font-family: var(--font-mono); color: var(--muted); border: 1px solid var(--border); padding: 4px 8px; }
+    /* Phone field for Nequi */
+    .phone-field { display: none; }
+    .phone-field.show { display: block; }
+    /* Steps */
+    .checkout-step { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; }
+    .cs-num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--black); font-family: var(--font-mono); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .cs-label { font-family: var(--font-head); font-size: 18px; }
+    @media(max-width:800px){ .checkout-grid { grid-template-columns: 1fr; } .order-summary { position: static; } }
+  </style>
+</head>
+<body>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+  if (!Auth.isLoggedIn()) window.location.href = 'login.html?redirect=checkout.html' + window.location.search;
+  renderNavbar('');
+</script>
+
+<div class="checkout-wrap">
+  <div class="checkout-grid">
+
+    <!-- LEFT: Formulario de pago -->
+    <div>
+      <h1 style="font-size:36px;margin-bottom:32px">PAGAR <em style="color:var(--accent)">MEMBRESÍA</em></h1>
+
+      <div id="alertZone"></div>
+
+      <!-- Paso 1: Datos del cliente -->
+      <div class="checkout-step"><div class="cs-num">1</div><div class="cs-label">TUS DATOS</div></div>
+      <div class="card card-sm" style="margin-bottom:32px" id="clienteData">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div style="font-size:16px;color:var(--white)" id="clienteNombre">Cargando...</div>
+            <div style="font-size:13px;color:var(--muted)" id="clienteEmail"></div>
+          </div>
+          <a href="dashboard.html#perfil" style="font-size:12px;color:var(--accent);font-family:var(--font-mono)">EDITAR</a>
+        </div>
+      </div>
+
+      <!-- Paso 2: Método de pago -->
+      <div class="checkout-step"><div class="cs-num">2</div><div class="cs-label">MÉTODO DE PAGO</div></div>
+      <div class="payment-methods" style="margin-bottom:32px">
+
+        <button class="payment-method-btn bancolombia" onclick="selectMetodo('BANCOLOMBIA_TRANSFER',this)">
+          <div class="pm-logo">BANCOLOMBIA</div>
+          <div>
+            <div style="font-size:14px;color:var(--white);font-weight:500">Bancolombia Transfer</div>
+            <div class="pm-desc">Pago directo desde tu cuenta Bancolombia</div>
+          </div>
+          <div class="pm-radio"></div>
+        </button>
+
+        <button class="payment-method-btn pse" onclick="selectMetodo('PSE',this)">
+          <div class="pm-logo">PSE</div>
+          <div>
+            <div style="font-size:14px;color:var(--white);font-weight:500">PSE – Débito Bancario</div>
+            <div class="pm-desc">Cualquier banco colombiano: Davivienda, Bogotá, BBVA...</div>
+          </div>
+          <div class="pm-radio"></div>
+        </button>
+
+        <button class="payment-method-btn nequi" onclick="selectMetodo('NEQUI',this)">
+          <div class="pm-logo">NEQUI</div>
+          <div>
+            <div style="font-size:14px;color:var(--white);font-weight:500">Nequi</div>
+            <div class="pm-desc">Recibe una notificación en la app y aprueba</div>
+          </div>
+          <div class="pm-radio"></div>
+        </button>
+
+      </div>
+
+      <!-- Teléfono Nequi -->
+      <div class="form-group phone-field" id="nequiPhone">
+        <label class="form-label">Número de celular Nequi *</label>
+        <input type="tel" id="telefonoNequi" class="form-input" placeholder="+57 300 000 0000" maxlength="15"/>
+        <div class="form-error hidden" id="nequiPhoneErr"></div>
+      </div>
+
+      <!-- Paso 3: Confirmar -->
+      <div class="checkout-step"><div class="cs-num">3</div><div class="cs-label">CONFIRMAR</div></div>
+
+      <div style="background:rgba(232,255,0,.04);border:1px solid rgba(232,255,0,.15);padding:16px;margin-bottom:24px;font-size:13px;color:var(--muted)">
+        🔒 Tu pago es procesado de forma segura por <strong style="color:var(--white)">Wompi</strong> (Bancolombia). Nunca almacenamos datos de tu cuenta bancaria.
+      </div>
+
+      <button class="btn btn-primary btn-lg btn-full" id="btnPagar" onclick="procesarPago()" disabled>
+        PAGAR AHORA
+      </button>
+
+      <p style="text-align:center;font-size:12px;color:var(--muted);margin-top:12px">
+        Al pagar aceptas nuestros <a href="#" style="color:var(--accent)">Términos de Servicio</a>.
+        Membresía con renovación manual. Sin cobros automáticos.
+      </p>
+    </div>
+
+    <!-- RIGHT: Resumen del pedido -->
+    <div class="order-summary">
+      <h3 style="font-size:22px;margin-bottom:20px">RESUMEN</h3>
+
+      <div class="summary-plan" id="summaryPlan">
+        <div style="font-size:11px;font-family:var(--font-mono);color:var(--muted);margin-bottom:4px">PLAN SELECCIONADO</div>
+        <div class="summary-plan-name" id="summaryPlanName">Cargando...</div>
+        <div style="font-size:13px;color:var(--muted)" id="summaryPlanDesc"></div>
+      </div>
+
+      <div class="summary-row"><span>Membresía</span><span id="summaryPrecio">—</span></div>
+      <div class="summary-row"><span>Período</span><span id="summaryPeriodo">1 mes</span></div>
+      <div class="summary-row"><span>IVA</span><span>Incluido</span></div>
+      <div class="summary-row" style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+        <span style="font-size:16px;color:var(--white)">TOTAL</span>
+        <span class="summary-total" id="summaryTotal">—</span>
+      </div>
+
+      <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border)">
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:8px">INCLUYE</div>
+        <div id="summaryIncludes"></div>
+      </div>
+
+      <div class="security-badges">
+        <span class="sec-badge">🔒 SSL 256-bit</span>
+        <span class="sec-badge">🛡️ PCI-DSS</span>
+        <span class="sec-badge">✅ Wompi</span>
+        <span class="sec-badge">🏦 ACH Colombia</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let metodoSeleccionado = null;
+let planData           = null;
+const params = new URLSearchParams(window.location.search);
+const planId  = parseInt(params.get('plan'));
+const tipoPlan = params.get('tipo') || 'mensual';
+
+// Cargar datos del cliente
+async function loadCliente() {
+  try {
+    const data = await API.cliente.getPerfil();
+    document.getElementById('clienteNombre').textContent = `${data.nombres} ${data.apellidos}`;
+    document.getElementById('clienteEmail').textContent  = data.email;
+    if (data.telefono) document.getElementById('telefonoNequi').value = data.telefono;
+  } catch { }
+}
+
+// Cargar plan
+async function loadPlan() {
+  try {
+    const planes = await API.planes.getAll();
+    planData = planes.find(p => p.id_plan === planId);
+    if (!planData) {
+      showAlert('Plan no encontrado. <a href="planes.html" style="color:var(--accent)">Ver planes disponibles</a>', 'error');
+      return;
+    }
+
+    const precio = tipoPlan === 'anual' && planData.precio_anual ? planData.precio_anual : planData.precio_mensual;
+
+    document.getElementById('summaryPlanName').textContent  = planData.nombre;
+    document.getElementById('summaryPlanDesc').textContent  = planData.descripcion?.substring(0,80) + '...';
+    document.getElementById('summaryPrecio').textContent    = formatCOP(precio);
+    document.getElementById('summaryPeriodo').textContent   = tipoPlan === 'anual' ? '12 meses' : '1 mes';
+    document.getElementById('summaryTotal').textContent     = formatCOP(precio);
+
+    const incluye = [];
+    if (planData.acceso_clases)        incluye.push('✓ Clases grupales');
+    if (planData.acceso_sauna)         incluye.push('✓ Acceso a sauna');
+    if (planData.entrenador_personal)  incluye.push('✓ Entrenador personal');
+    incluye.push('✓ Equipos premium', '✓ Vestuarios y duchas', '✓ Portal web');
+
+    document.getElementById('summaryIncludes').innerHTML = incluye
+      .map(i => `<div style="font-size:13px;color:var(--muted);padding:3px 0">${i}</div>`).join('');
+  } catch { showAlert('Error al cargar el plan', 'error'); }
+}
+
+function selectMetodo(metodo, btn) {
+  metodoSeleccionado = metodo;
+  document.querySelectorAll('.payment-method-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('nequiPhone').classList.toggle('show', metodo === 'NEQUI');
+  document.getElementById('btnPagar').disabled = false;
+}
+
+async function procesarPago() {
+  if (!metodoSeleccionado) { toast('Selecciona un método de pago', 'warning'); return; }
+  if (!planData) { toast('Plan no cargado', 'error'); return; }
+
+  // Validar teléfono Nequi
+  if (metodoSeleccionado === 'NEQUI') {
+    const tel = document.getElementById('telefonoNequi').value.trim();
+    if (!tel) {
+      showErr('nequiPhoneErr', 'Ingresa tu número de celular Nequi');
+      return;
+    }
+  }
+
+  const btn = document.getElementById('btnPagar');
+  showLoader(btn, 'Procesando pago...');
+
+  try {
+    const resultado = await API.pagos.iniciar({
+      id_plan:    planData.id_plan,
+      metodo_pago: metodoSeleccionado,
+    });
+
+    if (resultado.redirect_url) {
+      // Bancolombia o PSE → redirigir al portal del banco
+      toast('Redirigiendo al banco...', 'info');
+      setTimeout(() => window.location.href = resultado.redirect_url, 1000);
+    } else if (metodoSeleccionado === 'NEQUI') {
+      // Nequi → esperar aprobación push
+      toast('¡Notificación enviada a tu app Nequi! Apruébala para continuar.', 'info', 6000);
+      waitForPayment(resultado.referencia);
+    } else {
+      window.location.href = `pago-resultado.html?ref=${resultado.referencia}`;
+    }
+  } catch(err) {
+    showAlert(err.message || 'Error al procesar el pago. Intenta de nuevo.', 'error');
+  } finally {
+    hideLoader(btn);
+  }
+}
+
+// Polling para Nequi
+function waitForPayment(ref, attempts = 0) {
+  if (attempts > 30) { toast('Tiempo de espera agotado. Verifica el estado en tu cuenta.', 'warning', 8000); return; }
+  setTimeout(async () => {
+    try {
+      const estado = await API.pagos.getEstado(ref);
+      if (estado.estado_pago === 'APROBADO') {
+        window.location.href = `pago-resultado.html?ref=${ref}&status=APROBADO`;
+      } else if (estado.estado_pago === 'RECHAZADO') {
+        window.location.href = `pago-resultado.html?ref=${ref}&status=RECHAZADO`;
+      } else {
+        waitForPayment(ref, attempts + 1);
+      }
+    } catch { waitForPayment(ref, attempts + 1); }
+  }, 3000);
+}
+
+function showErr(id, msg) { const e=document.getElementById(id); e.textContent=msg; e.classList.remove('hidden'); }
+function showAlert(msg, type) { document.getElementById('alertZone').innerHTML = `<div class="alert alert-${type}">${msg}</div>`; }
+
+loadCliente();
+loadPlan();
+</script>
+</body>
+</html>
