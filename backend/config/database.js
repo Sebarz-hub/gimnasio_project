@@ -1,21 +1,19 @@
 const mysql = require('mysql2/promise');
 
-const config = {
-  host:     process.env.DB_SERVER   || 'localhost',
-  port:     parseInt(process.env.DB_PORT) || 3306,
-  database: process.env.DB_NAME     || 'gimnasiodb',
-  user:     process.env.DB_USER     || 'root',
-  password: process.env.DB_PASSWORD || '',
-  waitForConnections: true,
-  connectionLimit:    10,
-  queueLimit:         0,
-};
-
 let pool = null;
 
 async function connectDB() {
   if (pool) return pool;
-  pool = mysql.createPool(config);
+  pool = mysql.createPool({
+    host:               process.env.DB_SERVER   || 'localhost',
+    port:               parseInt(process.env.DB_PORT) || 3306,
+    database:           process.env.DB_NAME     || 'gimnasiodb',
+    user:               process.env.DB_USER     || 'root',
+    password:           process.env.DB_PASSWORD || '',
+    waitForConnections: true,
+    connectionLimit:    10,
+    queueLimit:         0,
+  });
   const conn = await pool.getConnection();
   conn.release();
   console.log('✅ Conectado a MySQL:', process.env.DB_NAME || 'gimnasiodb');
@@ -47,8 +45,24 @@ async function execSP(spName, inputs = {}, outputs = {}) {
   );
   const placeholders = values.map(() => '?').join(', ');
   const [rows] = await p.execute(`CALL ${spName}(${placeholders})`, values);
-  const recordset = Array.isArray(rows[0]) ? rows[0] : [];
-  return { recordset, output: rows[1] || {} };
+  return {
+    recordset: Array.isArray(rows[0]) ? rows[0] : [],
+    output:    rows[1] || {},
+  };
 }
 
-const
+const sql = {
+  Int:      'INT',
+  VarChar:  () => 'VARCHAR',
+  NVarChar: () => 'NVARCHAR',
+  Bit:      'BIT',
+  DateTime: 'DATETIME',
+  Date:     'DATE',
+  Decimal:  () => 'DECIMAL',
+  Char:     () => 'CHAR',
+  TinyInt:  'TINYINT',
+  Float:    'FLOAT',
+  MAX:      'MAX',
+};
+
+module.exports = { sql, connectDB, getPool, query, execSP };

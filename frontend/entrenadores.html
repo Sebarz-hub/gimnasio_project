@@ -21,10 +21,6 @@
     .t-stat { text-align: center; }
     .t-stat .num { font-family: var(--font-head); font-size: 28px; color: var(--accent); }
     .t-stat .lbl { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
-    .clases-trainer { display: flex; flex-direction: column; gap: 6px; }
-    .clase-mini { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
-    .clase-mini:last-child { border-bottom: none; }
-    .clase-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
     @media(max-width:900px){
       .trainer-grid { grid-template-columns: 1fr; }
       .trainer-full { flex-direction: column; }
@@ -48,10 +44,10 @@
 <section class="section" style="padding-top:64px">
   <div class="container">
     <div id="entrenadoresGrid" class="trainer-grid">
-      <div style="text-align:center;padding:60px;grid-column:1/-1"><span class="spinner" style="margin:0 auto;width:40px;height:40px;border-width:3px"></span></div>
+      <div style="text-align:center;padding:60px;grid-column:1/-1">
+        <span class="spinner" style="margin:0 auto;width:40px;height:40px;border-width:3px"></span>
+      </div>
     </div>
-
-    <!-- CTA unirse -->
     <div class="card" style="margin-top:80px;text-align:center;padding:60px;background:rgba(232,255,0,.04);border-color:rgba(232,255,0,.2)">
       <span class="section-label">¿Quieres entrenamiento personalizado?</span>
       <h2>ENTRENA CON UN <em style="color:var(--accent)">EXPERTO</em></h2>
@@ -64,67 +60,53 @@
 <script>
 renderFooter();
 
-const EMOJIS = { 'CrossFit & Funcional':'🏋️', 'Yoga & Pilates':'🧘', 'Musculación & Hipertrofia':'💪', 'Zumba & Aeróbicos':'💃' };
+const EMOJIS = {
+  'CrossFit & Funcional':      '🏋️',
+  'Yoga & Pilates':            '🧘',
+  'Musculación & Hipertrofia': '💪',
+  'Zumba & Aeróbicos':         '💃',
+};
 
 async function loadEntrenadores() {
   try {
-    const [entrenadores, clases] = await Promise.all([API.entrenadores.getAll(), API.clases.getAll()]);
+    const entrenadores = await API.entrenadores.getAll();
     const grid = document.getElementById('entrenadoresGrid');
 
+    if (!entrenadores.length) {
+      grid.innerHTML = '<div class="alert alert-warning" style="grid-column:1/-1">No hay entrenadores disponibles.</div>';
+      return;
+    }
+
     grid.innerHTML = entrenadores.map(e => {
-      const clasesE = clases.filter(c => c.entrenador && c.entrenador.includes(e.nombres));
-      const emoji   = EMOJIS[e.especialidad] || '🏅';
-      const certs   = (e.certificaciones || '').split(',').map(c => c.trim()).filter(Boolean);
-      const stars   = Math.round(e.calificacion || 5);
+      const emoji = EMOJIS[e.especialidad] || '🏅';
+      const certs = (e.certificaciones || '').split(',').map(c => c.trim()).filter(Boolean);
+      const stars = Math.min(5, Math.round(parseFloat(e.calificacion) || 5));
 
       return `
       <div class="trainer-full">
         <div class="trainer-photo" style="background:linear-gradient(135deg,var(--dark),#1e1e1e)">${emoji}</div>
         <div class="trainer-info">
           <div class="trainer-name">${e.nombres} ${e.apellidos}</div>
-          <div class="trainer-spec">${e.especialidad}</div>
-
+          <div class="trainer-spec">${e.especialidad || ''}</div>
           <div class="trainer-stats">
             <div class="t-stat">
-              <div class="num">${e.años_experiencia || 5}+</div>
+              <div class="num">${e.anos_experiencia || 5}+</div>
               <div class="lbl">AÑOS EXP.</div>
             </div>
             <div class="t-stat">
               <div class="num">${'⭐'.repeat(stars)}</div>
-              <div class="lbl">${e.calificacion}/5.0</div>
-            </div>
-            <div class="t-stat">
-              <div class="num">${clasesE.length}</div>
-              <div class="lbl">CLASES/SEM.</div>
+              <div class="lbl">${parseFloat(e.calificacion || 5).toFixed(1)}/5.0</div>
             </div>
           </div>
-
           <p class="trainer-bio">${e.bio || ''}</p>
-
-          <div class="cert-list">
-            ${certs.map(c => `<span class="cert-tag">✓ ${c}</span>`).join('')}
-          </div>
-
-          ${clasesE.length ? `
-          <div style="margin-bottom:16px">
-            <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:8px">CLASES QUE IMPARTE</div>
-            <div class="clases-trainer">
-              ${clasesE.slice(0,4).map(cl => `
-                <div class="clase-mini">
-                  <div class="clase-dot" style="background:${cl.color||'#e8ff00'}"></div>
-                  <span>${cl.nombre}</span>
-                  <span style="margin-left:auto;font-family:var(--font-mono);font-size:10px">${DIAS[cl.dia_semana]} ${timeStr(cl.hora_inicio)}</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>` : ''}
-
+          ${certs.length ? `<div class="cert-list">${certs.map(c => `<span class="cert-tag">✓ ${c}</span>`).join('')}</div>` : ''}
           <a href="clases.html" class="btn btn-secondary btn-sm">VER HORARIO</a>
         </div>
       </div>`;
     }).join('');
 
-  } catch(e) {
+  } catch(err) {
+    console.error('[entrenadores]', err);
     document.getElementById('entrenadoresGrid').innerHTML =
       '<div class="alert alert-error" style="grid-column:1/-1">Error al cargar entrenadores.</div>';
   }
